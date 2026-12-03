@@ -280,6 +280,56 @@ class RetrievalRepository:
             for row in (await self._s.execute(stmt)).all()
         }
 
+    async def searchable_documents(
+        self, scope: SearchScope, *, limit: int
+    ) -> tuple[list[DocumentAvailability], int]:
+        """Ready, non-archived documents visible in ``scope``, title order.
+
+        Returns the capped list and the total count before the limit.
+        """
+        if scope.empty:
+            return [], 0
+        conditions: list[ColumnElement[bool]] = [
+            Document.workspace_id == scope.workspace_id,
+            Document.status == "ready",
+            Document.archived_at.is_(None),
+            Document.current_version_id.is_not(None),
+            document_visible(Document.id, scope.viewer),
+        ]
+        if scope.restricted:
+            selected: list[ColumnElement[bool]] = []
+            if scope.document_ids:
+                selected.append(Document.id.in_(scope.document_ids))
+            if scope.collection_ids:
+                selected.append(
+                    exists().where(
+                        DocumentCollectionItem.workspace_id == scope.workspace_id,
+                        DocumentCollectionItem.document_id == Document.id,
+                        DocumentCollectionItem.collection_id.in_(scope.collection_ids),
+                    )
+                )
+            conditions.append(or_(*selected) if selected else false())
+        total = int(
+            (
+                await self._s.execute(select(func.count()).select_from(Document).where(*conditions))
+            ).scalar_one()
+        )
+        if total == 0 or limit <= 0:
+            return [], total
+        rows = (
+            await self._s.execute(
+                select(Document.id, Document.title, Document.status, Document.archived_at)
+                .where(*conditions)
+                .order_by(Document.title, Document.id)
+                .limit(limit)
+            )
+        ).all()
+        docs = [
+            DocumentAvailability(row.id, row.title, row.status, row.archived_at is not None)
+            for row in rows
+        ]
+        return docs, total
+
     async def collection_ids(
         self, workspace_id: uuid.UUID, ids: set[uuid.UUID], *, viewer: uuid.UUID | None = None
     ) -> set[uuid.UUID]:

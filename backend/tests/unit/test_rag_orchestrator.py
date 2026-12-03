@@ -21,7 +21,12 @@ from documind.application.rag.orchestrator import (
     RAGOrchestrator,
 )
 from documind.application.rag.prompting import PromptManager
-from documind.application.rag.retrieval import RetrievalResult, SearchWarning, fuse
+from documind.application.rag.retrieval import (
+    RetrievalResult,
+    ScopedDocument,
+    SearchWarning,
+    fuse,
+)
 from documind.domain.errors import PermissionDeniedError, ServiceUnavailableError
 from documind.domain.identity.permissions import Permission
 from documind.domain.processing.errors import TransientProcessingError
@@ -65,15 +70,21 @@ class Ctx:
 
 class FakeRetrieval:
     def __init__(
-        self, chunks: list[RetrievedChunk], warnings: Sequence[SearchWarning] = ()
+        self,
+        chunks: list[RetrievedChunk],
+        warnings: Sequence[SearchWarning] = (),
+        *,
+        scoped: Sequence[ScopedDocument] = (),
     ) -> None:
         self.chunks = chunks
         self.warnings = list(warnings)
+        self.scoped = tuple(scoped)
         self.calls: list[dict[str, Any]] = []
 
     async def retrieve(self, ctx: Any, query: str, **kwargs: Any) -> RetrievalResult:
         self.calls.append({"query": query, **kwargs})
-        return RetrievalResult(self.chunks, self.warnings, "hybrid", "emb-model", 7)
+        scoped = self.scoped if kwargs.get("cover_all_documents") else ()
+        return RetrievalResult(self.chunks, self.warnings, "hybrid", "emb-model", 7, scoped)
 
 
 class ScriptedLLM:
@@ -181,6 +192,39 @@ class TestAnswer:
         with pytest.raises(PermissionDeniedError):
             await orchestrator(retrieval, ScriptedLLM("x")).answer(cast(Any, ctx), "q")
         assert retrieval.calls == []
+
+    async def test_each_document_question_requests_coverage_and_lists_scope(self) -> None:
+        other = uuid.uuid4()
+        chunks = [
+            NOTICE,
+            RetrievedChunk(
+                chunk_id=uuid.uuid4(),
+                document_id=other,
+                document_title="Office Guide",
+                chunk_index=0,
+                text="Bicycles can be stored in the basement.",
+                page_start=1,
+                page_end=1,
+                heading_path=(),
+                score=0.5,
+            ),
+        ]
+        scoped = (
+            ScopedDocument(NOTICE.document_id, "Halcyon MSA"),
+            ScopedDocument(other, "Office Guide"),
+            ScopedDocument(uuid.uuid4(), "Third Doc Without Hit"),
+        )
+        retrieval = FakeRetrieval(chunks, scoped=scoped)
+        llm = ScriptedLLM("Halcyon renews yearly [1]. Office stores bikes [2].")
+        question = "can you summarize the core points of each one of them"
+        result = await orchestrator(retrieval, llm).answer(cast(Any, Ctx()), question)
+        assert retrieval.calls[0]["cover_all_documents"] is True
+        assert result.status == "grounded"
+        user = llm.calls[0][-1].content
+        assert "<documents_in_scope>" in user
+        assert "1. Halcyon MSA" in user
+        assert "2. Office Guide" in user
+        assert "3. Third Doc Without Hit" in user
 
 
 class TestStream:

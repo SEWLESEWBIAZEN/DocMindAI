@@ -82,6 +82,8 @@ def test_system_prompt_rules() -> None:
         "implied",
         "[2]",
         "page",
+        "documents_in_scope",
+        "ambiguous",
     ):
         assert required in SYSTEM_PROMPT
 

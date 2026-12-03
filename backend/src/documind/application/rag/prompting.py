@@ -9,7 +9,12 @@ from documind.application.ports import ChatMessage
 from documind.domain.processing.tokens import estimate_tokens
 from documind.domain.rag.context import neutralize
 from documind.domain.rag.models import BuiltContext, Turn
-from documind.domain.rag.prompts import PROMPT_VERSION, SYSTEM_PROMPT, USER_TEMPLATE
+from documind.domain.rag.prompts import (
+    PROMPT_VERSION,
+    SCOPE_TEMPLATE,
+    SYSTEM_PROMPT,
+    USER_TEMPLATE,
+)
 
 _MARKERS = re.compile(r"\s*\[\d+(?:\s*[,;]\s*\d+)*\]")
 
@@ -46,12 +51,27 @@ class PromptManager:
     version = PROMPT_VERSION
 
     def answer_messages(
-        self, question: str, context: BuiltContext, history: Sequence[Turn] = ()
+        self,
+        question: str,
+        context: BuiltContext,
+        history: Sequence[Turn] = (),
+        *,
+        scope_titles: Sequence[str] = (),
     ) -> list[ChatMessage]:
         messages = [ChatMessage("system", SYSTEM_PROMPT)]
         for turn in history:
             messages.append(ChatMessage("user", neutralize(turn.question)))
             messages.append(ChatMessage("assistant", neutralize(strip_markers(turn.answer))))
-        user = USER_TEMPLATE.format(sources=context.text, question=neutralize(question.strip()))
+        scope_block = ""
+        if scope_titles:
+            lines = "\n".join(
+                f"{i}. {neutralize(title)}" for i, title in enumerate(scope_titles, start=1)
+            )
+            scope_block = SCOPE_TEMPLATE.format(titles=lines)
+        user = USER_TEMPLATE.format(
+            scope_block=scope_block,
+            sources=context.text,
+            question=neutralize(question.strip()),
+        )
         messages.append(ChatMessage("user", user))
         return messages

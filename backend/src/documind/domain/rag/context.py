@@ -9,6 +9,7 @@
 from __future__ import annotations
 
 import re
+import uuid
 from collections.abc import Sequence
 
 from documind.domain.processing.tokens import estimate_tokens
@@ -16,7 +17,9 @@ from documind.domain.rag.models import BuiltContext, ContextSource, RetrievedChu
 
 # Every tag the prompts use for structure (answer and follow-up condensation).
 _TAG = re.compile(
-    r"<(\s*/?\s*)(sources?|question|system|instructions?|conversation|latest)\b", re.IGNORECASE
+    r"<(\s*/?\s*)(sources?|question|system|instructions?|conversation|latest|"
+    r"documents_in_scope)\b",
+    re.IGNORECASE,
 )
 _WORD = re.compile(r"\w+")
 _NEAR_DUPLICATE = 0.8
@@ -74,12 +77,26 @@ def _is_near_duplicate(candidate: RetrievedChunk, chosen: list[RetrievedChunk]) 
     return False
 
 
-def build_context(chunks: Sequence[RetrievedChunk], *, max_tokens: int) -> BuiltContext:
-    """``chunks`` must already be ordered best-first."""
+def build_context(
+    chunks: Sequence[RetrievedChunk],
+    *,
+    max_tokens: int,
+    cover_document_ids: Sequence[uuid.UUID] | None = None,
+) -> BuiltContext:
+    """``chunks`` must already be ordered best-first (or coverage-first).
+
+    When ``cover_document_ids`` is set, pack one chunk from each listed document
+    before filling remaining budget by the given order, so an "each document"
+    answer is not dominated by several passages from the same few titles.
+    """
+    ordered = list(chunks)
+    if cover_document_ids:
+        ordered = _coverage_first(ordered, cover_document_ids)
+
     chosen: list[RetrievedChunk] = []
     blocks: list[str] = []
     tokens = 0
-    for chunk in chunks:
+    for chunk in ordered:
         if _is_near_duplicate(chunk, chosen):
             continue
         block = _source_block(len(chosen) + 1, chunk)
@@ -95,3 +112,23 @@ def build_context(chunks: Sequence[RetrievedChunk], *, max_tokens: int) -> Built
         token_count=tokens,
         dropped=len(chunks) - len(chosen),
     )
+
+
+def _coverage_first(
+    chunks: Sequence[RetrievedChunk], document_ids: Sequence[uuid.UUID]
+) -> list[RetrievedChunk]:
+    """One best chunk per listed document, then the remaining chunks in order."""
+    by_doc: dict[uuid.UUID, list[RetrievedChunk]] = {}
+    for chunk in chunks:
+        by_doc.setdefault(chunk.document_id, []).append(chunk)
+    first: list[RetrievedChunk] = []
+    seen: set[uuid.UUID] = set()
+    for doc_id in document_ids:
+        hits = by_doc.get(doc_id)
+        if not hits:
+            continue
+        best = hits[0]
+        first.append(best)
+        seen.add(best.chunk_id)
+    rest = [c for c in chunks if c.chunk_id not in seen]
+    return first + rest
