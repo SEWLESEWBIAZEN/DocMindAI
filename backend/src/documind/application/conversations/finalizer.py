@@ -127,3 +127,17 @@ class ReplyFinalizer:
             alive = await MessageRepository(session).touch(message_id)
             await session.commit()
             return alive
+
+    async def save_partial(self, message_id: uuid.UUID, partial: str) -> bool:
+        """Persist streamed text so far without ending the answer.
+
+        Used so a disconnect or crash keeps what the user already saw, instead of
+        waiting to write the full answer once at the end.
+        """
+        async with self._sessions() as session:
+            message = await MessageRepository(session).get_for_update(message_id)
+            if message is None or message.status != "streaming":
+                return False
+            message.content = partial
+            await session.commit()
+            return True
