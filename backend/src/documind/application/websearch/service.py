@@ -4,10 +4,12 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
+from sqlalchemy.exc import ProgrammingError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from documind.application.identity.common import AuditRecorder, RequestMeta
-from documind.domain.errors import NotFoundError, ValidationFailedError
+from documind.application.websearch.flags import migration_required_message, read_web_search_enabled
+from documind.domain.errors import ConflictError, NotFoundError, ValidationFailedError
 from documind.domain.identity.permissions import Permission
 from documind.domain.identity.policies import WorkspaceContext
 from documind.infrastructure.database.models import Workspace
@@ -40,24 +42,32 @@ class WebSearchSettingsService:
 
     async def settings(self, ctx: WorkspaceContext) -> WebSearchSettings:
         ctx.require(Permission.WORKSPACE_READ)
-        workspace = await self._workspace(ctx)
-        return self._settings(workspace.web_search_enabled)
+        enabled = await read_web_search_enabled(self._session, ctx.workspace_id)
+        return self._settings(enabled)
 
     async def set_enabled(self, ctx: WorkspaceContext, enabled: bool) -> WebSearchSettings:
         ctx.require(Permission.WORKSPACE_UPDATE)
         if not isinstance(enabled, bool):
             raise ValidationFailedError("enabled must be true or false.")
+        previous = await read_web_search_enabled(self._session, ctx.workspace_id)
+        if previous == enabled:
+            return self._settings(enabled)
         workspace = await self._workspace(ctx)
-        previous = workspace.web_search_enabled
-        if previous != enabled:
-            workspace.web_search_enabled = enabled
-            self._audit.record(
-                "workspace.web_search_changed",
-                actor_user_id=ctx.user_id,
-                workspace_id=ctx.workspace_id,
-                target_type="workspace",
-                target_id=ctx.workspace_id,
-                details={"from": previous, "to": enabled},
-            )
-            await self._session.commit()
+        try:
+            async with self._session.begin_nested():
+                # Touch the deferred column inside a savepoint so a missing
+                # migration becomes a clear ConflictError instead of a 500.
+                workspace.web_search_enabled = enabled
+                await self._session.flush()
+        except ProgrammingError as exc:
+            raise ConflictError(migration_required_message(), code="migration_required") from exc
+        self._audit.record(
+            "workspace.web_search_changed",
+            actor_user_id=ctx.user_id,
+            workspace_id=ctx.workspace_id,
+            target_type="workspace",
+            target_id=ctx.workspace_id,
+            details={"from": previous, "to": enabled},
+        )
+        await self._session.commit()
         return self._settings(enabled)

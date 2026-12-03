@@ -232,7 +232,9 @@ class MessageCitation(Base):
     label: Mapped[str] = mapped_column(String(400))
     spoken_label: Mapped[str] = mapped_column(String(400))
     #: Public web URL when the citation is from workspace web search, not a document.
-    url: Mapped[str | None] = mapped_column(String(2000))
+    #: Deferred so chat citation SELECTs omit ``url`` until dataplane migration
+    #: dp0007 is applied (Collections ``kind`` pattern).
+    url: Mapped[str | None] = mapped_column(String(2000), deferred=True)
 
 
 class MessageFeedback(Base):

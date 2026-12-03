@@ -213,8 +213,11 @@ class Workspace(Base):
     )
     #: When true, Ask may search the public web if the workspace documents
     #: do not contain enough information (deployment must also configure a provider).
+    #: Deferred + server_default only (no Python default) so ordinary Workspace
+    #: SELECT/INSERT omit this column until migration 0025 is applied — same
+    #: pattern as ``DocumentCollection.kind``.
     web_search_enabled: Mapped[bool] = mapped_column(
-        Boolean, default=False, server_default=text("false")
+        Boolean, server_default=text("false"), deferred=True
     )
     organization_id: Mapped[uuid.UUID | None] = mapped_column(
         ForeignKey("organizations.id", ondelete="CASCADE"), unique=True

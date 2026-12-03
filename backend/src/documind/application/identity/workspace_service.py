@@ -18,6 +18,7 @@ from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from documind.application.identity.common import AuditRecorder, RequestMeta, utcnow
+from documind.application.websearch.flags import read_web_search_enabled
 from documind.domain.errors import NotFoundError
 from documind.domain.identity.permissions import Permission, RoleKey
 from documind.domain.identity.policies import (
@@ -192,6 +193,9 @@ class WorkspaceService:
             # Signed in through this organization's identity provider, which is
             # responsible for its second factor (ADR 0036).
             required = False
+        # Do not touch the deferred ORM attribute: load via a savepoint so chat
+        # still works when migration 0025 has not been applied yet.
+        web_search = await read_web_search_enabled(self._session, workspace.id)
         return WorkspaceContext(
             workspace_id=workspace.id,
             workspace_kind=WorkspaceKind(workspace.kind),
@@ -207,7 +211,7 @@ class WorkspaceService:
             else mfa_verified_at,
             mfa_required=required,
             mfa_enrollment_deadline=self._deadline(workspace, user, required),
-            web_search_enabled=bool(workspace.web_search_enabled),
+            web_search_enabled=web_search,
         )
 
     # -------------------------------------------------------------- listing

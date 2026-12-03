@@ -7,12 +7,26 @@ from dataclasses import dataclass, field
 from datetime import datetime
 from typing import Any
 
+from sqlalchemy import inspect as sa_inspect
+
 from documind.infrastructure.database.models import (
     Conversation,
     Message,
     MessageCitation,
     MessageFeedback,
 )
+
+
+def _citation_url(c: MessageCitation) -> str | None:
+    """Return ``url`` only when already loaded — never trigger a deferred SELECT.
+
+    Chat lists omit ``url`` until dataplane migration dp0007; accessing an
+    unloaded deferred column would 500 against databases that lack it.
+    """
+    state = sa_inspect(c)
+    if state is None or "url" in state.unloaded:
+        return None
+    return c.url
 
 
 @dataclass(frozen=True, slots=True)
@@ -115,6 +129,7 @@ class ConversationDetail:
 
 
 def citation_info(c: MessageCitation, available: bool) -> CitationInfo:
+    url = _citation_url(c)
     return CitationInfo(
         number=c.number,
         document_id=c.document_id,
@@ -127,8 +142,8 @@ def citation_info(c: MessageCitation, available: bool) -> CitationInfo:
         label=c.label,
         spoken_label=c.spoken_label,
         # Web citations have no document row; treat the URL as still available.
-        document_available=available or bool(c.url),
-        url=c.url,
+        document_available=available or bool(url),
+        url=url,
     )
 
 
