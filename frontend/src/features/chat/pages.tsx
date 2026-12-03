@@ -756,6 +756,16 @@ function UserMessage({ content }: { content: string }) {
 }
 
 function StreamingMessage({ text, stopping }: { text: string; stopping: boolean }) {
+  // After a long pause between deltas, say "still writing…" so a hang is visible
+  // before the server idle timeout ends the answer.
+  const [quiet, setQuiet] = useState(false)
+  useEffect(() => {
+    setQuiet(false)
+    if (!text || stopping) return
+    const timer = window.setTimeout(() => setQuiet(true), 20_000)
+    return () => window.clearTimeout(timer)
+  }, [text, stopping])
+  const status = stopping ? 'stopping…' : text ? (quiet ? 'still writing…' : 'writing…') : 'searching your documents…'
   return (
     <article className="msg" aria-busy="true" aria-label="Answer in progress">
       <div className="msg__role">
@@ -763,7 +773,7 @@ function StreamingMessage({ text, stopping }: { text: string; stopping: boolean 
           <Icon name="sparkles" size={13} />
         </span>
         DocuMind
-        <span className="muted">{stopping ? 'stopping…' : text ? 'writing…' : 'searching your documents…'}</span>
+        <span className="muted">{status}</span>
       </div>
       <div className="msg__answer">
         {text ? (

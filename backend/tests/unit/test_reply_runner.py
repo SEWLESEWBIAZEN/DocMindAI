@@ -263,3 +263,61 @@ async def test_partial_text_is_saved_in_batches() -> None:
     assert [e.text for e in events if isinstance(e, ReplyDelta)] == ["aaaa", "bbbb", "cccc"]
     assert fin.partials == ["aaaabbbb"]
     assert isinstance(events[-1], ReplyCompleted)
+
+
+async def test_idle_timeout_fails_when_model_stalls() -> None:
+    """Keep-alives alone must not leave an answer streaming forever."""
+    fin = FakeFinalizer()
+    # One delta, then hang until the consumer's idle timer fires.
+    hang = asyncio.Event()
+
+    class StallingOrchestrator:
+        closed = False
+
+        async def stream_prepared(self, prepared: Any) -> AsyncIterator[AnswerEvent]:
+            try:
+                yield AnswerDelta("Partial ")
+                await hang.wait()
+                yield AnswerCompleted(RESULT)
+            finally:
+                self.closed = True
+
+    events = await events_of(
+        runner(
+            cast(Any, StallingOrchestrator()),
+            fin,
+            idle_timeout_seconds=0.15,
+            heartbeat_seconds=0.05,
+            cancel_poll_seconds=0.05,
+        ).run(cast(Any, None), STARTED)
+    )
+    hang.set()
+    failed = events[-1]
+    assert isinstance(failed, ReplyFailed)
+    assert failed.code == "llm_idle_timeout"
+    assert fin.stopped == [("Partial ", "failed", "llm_idle_timeout")]
+    assert sum(isinstance(e, ReplyHeartbeat) for e in events) >= 1
+
+
+async def test_deltas_flow_even_when_partial_save_hangs() -> None:
+    class BlockingFinalizer(FakeFinalizer):
+        async def save_partial(self, message_id: uuid.UUID, partial: str) -> bool:
+            await asyncio.sleep(30)
+            return await super().save_partial(message_id, partial)
+
+    fin = BlockingFinalizer()
+    script = [
+        AnswerDelta("aaaa"),
+        AnswerDelta("bbbb"),
+        AnswerCompleted(RESULT),
+    ]
+    events = await events_of(
+        runner(
+            ScriptedOrchestrator(script),
+            fin,
+            partial_save_chars=4,
+            partial_save_timeout_seconds=0.05,
+        ).run(cast(Any, None), STARTED)
+    )
+    assert [e.text for e in events if isinstance(e, ReplyDelta)] == ["aaaa", "bbbb"]
+    assert isinstance(events[-1], ReplyCompleted)
