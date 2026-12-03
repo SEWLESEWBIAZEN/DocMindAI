@@ -3,6 +3,10 @@
 Revision ID: dp0007
 Revises: dp0006
 Create Date: 2026-12-03 08:50:00.000000+00:00
+
+Apply with dataplane migrate (``docker compose run --rm migrate`` /
+``documind-manage dataplanes migrate``). Until this runs, chat citation
+SELECTs omit ``url`` (deferred + load_only) so Ask still loads.
 """
 
 from collections.abc import Sequence

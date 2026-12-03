@@ -9,6 +9,7 @@ from typing import Any
 
 from sqlalchemy import delete, func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import load_only
 
 from documind.domain.rag.models import Turn
 from documind.infrastructure.database.models import (
@@ -22,6 +23,23 @@ from documind.infrastructure.database.models import (
     MessageCitation,
 )
 from documind.infrastructure.database.repositories.documents import like_pattern
+
+# Chat citation reads omit deferred ``url`` so listing works before dataplane dp0007.
+_CITATION_READ = load_only(
+    MessageCitation.id,
+    MessageCitation.workspace_id,
+    MessageCitation.message_id,
+    MessageCitation.number,
+    MessageCitation.document_id,
+    MessageCitation.chunk_id,
+    MessageCitation.document_name,
+    MessageCitation.page_start,
+    MessageCitation.page_end,
+    MessageCitation.heading_path,
+    MessageCitation.excerpt,
+    MessageCitation.label,
+    MessageCitation.spoken_label,
+)
 
 
 class ConversationRepository:
@@ -277,6 +295,7 @@ class MessageRepository:
         available = (Document.id.is_not(None)) & Document.archived_at.is_(None)
         rows = await self._s.execute(
             select(MessageCitation, available.label("available"))
+            .options(_CITATION_READ)
             .outerjoin(
                 Document,
                 (Document.id == MessageCitation.document_id)
