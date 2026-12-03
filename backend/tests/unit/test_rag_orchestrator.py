@@ -90,10 +90,20 @@ class FakeRetrieval:
 class ScriptedLLM:
     model = "scripted"
 
-    def __init__(self, text: str = "", pieces: list[str] | None = None, fail: bool = False) -> None:
+    def __init__(
+        self,
+        text: str = "",
+        pieces: list[str] | None = None,
+        fail: bool = False,
+        finish_reason: str = "stop",
+        continuations: list[tuple[list[str], str]] | None = None,
+    ) -> None:
         self.text = text
         self.pieces = pieces if pieces is not None else [text]
         self.fail = fail
+        self.finish_reason = finish_reason
+        # Extra stream passes after the first (for length continuation).
+        self.continuations = list(continuations or [])
         self.calls: list[list[ChatMessage]] = []
 
     async def generate(self, messages: list[ChatMessage], **_: Any) -> LLMResult:
@@ -102,14 +112,19 @@ class ScriptedLLM:
             raise TransientProcessingError("down", code="llm_unavailable")
         return LLMResult(self.text, LLMUsage(100, 20), "scripted-2026", "stop")
 
-    async def _stream(self) -> AsyncIterator[LLMStreamEvent]:
-        for piece in self.pieces:
+    async def _stream(self, pieces: list[str], finish: str) -> AsyncIterator[LLMStreamEvent]:
+        for piece in pieces:
             yield LLMDelta(piece)
-        yield LLMStreamEnd(LLMUsage(100, 20), "scripted-2026", "stop")
+        yield LLMStreamEnd(LLMUsage(100, 20), "scripted-2026", finish)
 
     def stream(self, messages: list[ChatMessage], **_: Any) -> AsyncIterator[LLMStreamEvent]:
         self.calls.append(messages)
-        return self._stream()
+        if len(self.calls) == 1:
+            return self._stream(self.pieces, self.finish_reason)
+        if self.continuations:
+            pieces, finish = self.continuations.pop(0)
+            return self._stream(pieces, finish)
+        return self._stream([], "stop")
 
 
 def orchestrator(retrieval: FakeRetrieval, llm: ScriptedLLM) -> RAGOrchestrator:
@@ -236,6 +251,20 @@ class TestStream:
         assert final.result.answer == "Ninety days [1]."
         assert final.result.status == "grounded"
         assert final.result.usage.output_tokens == 20
+
+    async def test_continues_once_when_output_hits_length_limit(self) -> None:
+        llm = ScriptedLLM(
+            pieces=["Open issues include payroll and "],
+            finish_reason="length",
+            continuations=[(["clearance. [1]",], "stop")],
+        )
+        o = orchestrator(FakeRetrieval([NOTICE]), llm)
+        text, final = await collect(await o.stream(cast(Any, Ctx()), "risks"))
+        assert text == "Open issues include payroll and clearance. [1]"
+        assert final.result.status == "grounded"
+        assert len(llm.calls) == 2
+        assert llm.calls[1][-2].role == "assistant"
+        assert "payroll" in llm.calls[1][-2].content
 
     async def test_sentinel_split_across_deltas_is_never_shown(self) -> None:
         pieces = ["[INSUFF", "ICIENT_CON", "TEXT] Nothing ", "about parking."]

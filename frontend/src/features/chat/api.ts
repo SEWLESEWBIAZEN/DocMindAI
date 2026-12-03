@@ -62,6 +62,15 @@ export async function cancelReply(ws: string, conversationId: string, messageId:
   await apiClient.post(`${base(ws)}/${conversationId}/messages/${messageId}/cancel`)
 }
 
+/** One message (used to reconcile a quiet SSE stream with server state). */
+export async function getMessage(
+  ws: string,
+  conversationId: string,
+  messageId: string,
+): Promise<ChatMessage> {
+  return (await apiClient.get<ChatMessage>(`${base(ws)}/${conversationId}/messages/${messageId}`)).data
+}
+
 export type StreamEvent =
   | { type: 'message.created'; user_message: ChatMessage | null; assistant_message: ChatMessage }
   | { type: 'answer.delta'; message_id: string; text: string }

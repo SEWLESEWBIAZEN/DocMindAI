@@ -35,6 +35,7 @@ import {
   deleteConversation,
   followReply,
   getConversation,
+  getMessage,
   listConversations,
   listMessages,
   regenerate,
@@ -175,6 +176,42 @@ export function ChatPage() {
     setMessages((items) => [...items.filter((m) => m.id !== row.id), row])
   }, [history.data, live?.assistant?.id])
 
+  // While SSE is quiet, poll the message so a finished/failed answer (or new
+  // partial text) still clears the caret / catches up — even if the stream wedged.
+  useEffect(() => {
+    const assistantId = live?.assistant?.id
+    if (!activeId || !assistantId) return
+    let cancelled = false
+    const tick = async () => {
+      try {
+        const row = await getMessage(ws, activeId, assistantId)
+        if (cancelled) return
+        if (row.status !== 'streaming') {
+          resumeInflight.current = row.id
+          setLive(null)
+          setMessages((items) => [...items.filter((m) => m.id !== row.id), row])
+          void queryClient.invalidateQueries({ queryKey: conversationKeys.messages(ws, activeId) })
+          return
+        }
+        setLive((current) => {
+          if (!current || current.assistant?.id !== assistantId) return current
+          if (!row.content || row.content === current.text) return current
+          if (row.content.startsWith(current.text) || current.text.startsWith(row.content)) {
+            return { ...current, text: row.content.length >= current.text.length ? row.content : current.text }
+          }
+          return { ...current, text: row.content }
+        })
+      } catch {
+        // ignore transient poll errors; SSE may still be alive
+      }
+    }
+    const id = window.setInterval(() => void tick(), 2000)
+    return () => {
+      cancelled = true
+      window.clearInterval(id)
+    }
+  }, [activeId, live?.assistant?.id, queryClient, ws])
+
   useTitle(detail.data?.title ?? 'Ask')
 
   const updateJumpVisibility = useCallback(() => {
@@ -257,6 +294,7 @@ export function ChatPage() {
     const abort = new AbortController()
     controller.current = abort
     let created = false
+    let sawTerminal = false
     reading.current = {
       active: Boolean(voice.prefs.autoRead && voice.ttsEngine && voice.openStream('answer')),
       offset: 0,
@@ -284,6 +322,7 @@ export function ChatPage() {
           break
         }
         case 'answer.completed': {
+          sawTerminal = true
           // Clear the caret first so a handler error can't leave "writing…" stuck.
           setLive(null)
           const final = event.message
@@ -307,6 +346,7 @@ export function ChatPage() {
           break
         }
         case 'answer.cancelled':
+          sawTerminal = true
           setLive(null)
           if (event.message) {
             resumeInflight.current = event.message.id
@@ -317,6 +357,7 @@ export function ChatPage() {
           reading.current.active = false
           break
         case 'answer.error':
+          sawTerminal = true
           setLive(null)
           if (event.message) {
             resumeInflight.current = event.message.id
@@ -346,6 +387,10 @@ export function ChatPage() {
       // Always drop the live caret when this subscription ends. If generation is
       // still running server-side, the resume effect reattaches from history.
       setLive(null)
+      if (!sawTerminal) {
+        // Socket died without completed/cancelled/error — allow follow to reattach.
+        resumeInflight.current = null
+      }
       refreshLists()
       void queryClient.invalidateQueries({ queryKey: conversationKeys.detail(ws, conversationId) })
       void queryClient.invalidateQueries({ queryKey: conversationKeys.messages(ws, conversationId) })
@@ -358,7 +403,9 @@ export function ChatPage() {
     const inflight = [...history.data.items]
       .reverse()
       .find((m) => m.role === 'assistant' && m.status === 'streaming')
-    if (!inflight || resumeInflight.current === inflight.id) return
+    if (!inflight) return
+    // Skip only when this tab already has an active follow for this id.
+    if (resumeInflight.current === inflight.id && controller.current) return
     resumeInflight.current = inflight.id
     const conversationId = activeId
     setMessages(history.data.items.filter((m) => m.id !== inflight.id))

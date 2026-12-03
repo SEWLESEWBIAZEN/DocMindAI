@@ -145,7 +145,7 @@ Required variables have no default; the backend refuses to start without them.
 | `LLM_PROVIDER`            | `openai`        | `openai`, `anthropic` (Claude), or `local` (offline extractive stand-in; development and tests only; rejected in production). |
 | `LLM_MODEL`               | `gpt-5.4-mini`  | Chat model for answers, e.g. `claude-opus-5-5` with `anthropic`. |
 | `LLM_TEMPERATURE`         | *(unset)*       | OpenAI only, sent only when set. Current Claude models don't accept sampling parameters, so it's ignored with `anthropic`. |
-| `LLM_MAX_OUTPUT_TOKENS`   | `1200`          | Upper bound for an answer (`max_completion_tokens`).          |
+| `LLM_MAX_OUTPUT_TOKENS`   | `2500`          | Upper bound for an answer (`max_completion_tokens`).          |
 | `LLM_TIMEOUT_SECONDS`     | `60`            | Per-request timeout.                                          |
 | `LLM_MAX_RETRIES`         | `2`             | SDK retries for 429/5xx/connection errors.                    |
 

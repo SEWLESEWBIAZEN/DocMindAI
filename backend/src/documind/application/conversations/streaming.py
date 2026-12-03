@@ -85,6 +85,8 @@ class StreamOptions:
     # Keep-alive heartbeats alone must not keep "writing…" forever.
     idle_timeout_seconds: float = 90.0
     partial_save_timeout_seconds: float = 5.0
+    # Final DB write after the model finishes; must not leave "writing…" hanging.
+    finalize_timeout_seconds: float = 30.0
 
 
 @dataclass(frozen=True, slots=True)
@@ -245,8 +247,34 @@ class ReplyJob:
                         saved_len = await self._save_partial(message_id, text, saved_len)
                 elif isinstance(item, AnswerCompleted):
                     finished = True
+                    # Flush the full draft before the heavier complete() write so a
+                    # refresh/poll can already show the finished text.
+                    draft = "".join(partial) or item.result.answer
+                    if draft:
+                        await self._save_partial(message_id, draft, saved_len)
+                    completed: MessageInfo | None = None
                     with anyio.CancelScope(shield=True):
-                        completed = await self._finalizer.complete(message_id, item.result)
+                        try:
+                            completed = await asyncio.wait_for(
+                                self._finalizer.complete(message_id, item.result),
+                                timeout=opts.finalize_timeout_seconds,
+                            )
+                        except TimeoutError:
+                            logger.error(
+                                "finalizing answer timed out for message %s", message_id
+                            )
+                            completed = None
+                            message = await self._stop(
+                                message_id, [draft], "failed", "finalize_timeout"
+                            )
+                            await self._publish(
+                                ReplyFailed(
+                                    message,
+                                    "finalize_timeout",
+                                    "The answer was generated but could not be saved in time. Please try again.",
+                                )
+                            )
+                            return
                     if completed is None:
                         await self._publish(
                             ReplyFailed(

@@ -98,6 +98,10 @@ ends the job early. The job also:
 - fails the answer with `llm_idle_timeout` if the model produces no progress
   for `CHAT_STREAM_IDLE_SECONDS` (default 90 s) — SSE keep-alives alone must
   not leave the UI stuck on "writing…";
+- flushes the full draft, then finalizes with a bounded timeout
+  (`finalize_timeout`); a hung finalize cannot leave "writing…" forever;
+- if the model stops with `finish_reason=length`, requests one continuation
+  so long cited answers are less likely to end mid-sentence;
 - finalizes with shielded writes as `completed`, `cancelled`
   (`cancelled_by_user`), or `failed`.
 
