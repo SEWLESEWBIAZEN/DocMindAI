@@ -536,7 +536,7 @@ class ConversationService:
         last = initial.content
         info = initial
         while info.status == "streaming":
-            await asyncio.sleep(0.25)
+            await asyncio.sleep(0.15)
             loaded = await self._runner.finalizer.load(message_id)
             if loaded is None:
                 yield ReplyFailed(None, "not_found", "Message not found.")
