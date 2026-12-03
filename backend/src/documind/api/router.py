@@ -21,6 +21,7 @@ from documind.api.routes import (
     sso,
     usage,
     voice,
+    web_search,
     worker_api,
     workspaces,
 )
@@ -50,6 +51,7 @@ api_router.include_router(usage.router)
 api_router.include_router(billing.public_router)
 api_router.include_router(billing.router)
 api_router.include_router(voice.router)
+api_router.include_router(web_search.router)
 api_router.include_router(ai_providers.router)
 api_router.include_router(infrastructure.router)
 api_router.include_router(worker_api.router)

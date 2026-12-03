@@ -244,7 +244,8 @@
           "status": {
             "enum": [
               "grounded",
-              "insufficient_context"
+              "insufficient_context",
+              "web_grounded"
             ],
             "title": "Status",
             "type": "string"
@@ -932,14 +933,30 @@
       "CitationResponse": {
         "properties": {
           "chunk_id": {
-            "format": "uuid",
-            "title": "Chunk Id",
-            "type": "string"
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Null for public web citations.",
+            "title": "Chunk Id"
           },
           "document_id": {
-            "format": "uuid",
-            "title": "Document Id",
-            "type": "string"
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Null for public web citations or once the document was deleted.",
+            "title": "Document Id"
           },
           "document_name": {
             "title": "Document Name",
@@ -992,6 +1009,18 @@
             "description": "Screen-reader/voice label, e.g. \"MSA, page 14\".",
             "title": "Spoken Label",
             "type": "string"
+          },
+          "url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Public web URL when this citation is from web search.",
+            "title": "Url"
           }
         },
         "required": [
@@ -3552,6 +3581,18 @@
           "spoken_label": {
             "title": "Spoken Label",
             "type": "string"
+          },
+          "url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Public web URL when this citation is from web search.",
+            "title": "Url"
           }
         },
         "required": [
@@ -7369,6 +7410,40 @@
         "title": "WarningResponse",
         "type": "object"
       },
+      "WebSearchEnabledRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "enabled": {
+            "title": "Enabled",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "enabled"
+        ],
+        "title": "WebSearchEnabledRequest",
+        "type": "object"
+      },
+      "WebSearchSettingsResponse": {
+        "properties": {
+          "enabled": {
+            "description": "When true, Ask may search the public web if the workspace documents do not contain enough information.",
+            "title": "Enabled",
+            "type": "boolean"
+          },
+          "provider_configured": {
+            "description": "Whether this deployment has a web search provider configured.",
+            "title": "Provider Configured",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "enabled",
+          "provider_configured"
+        ],
+        "title": "WebSearchSettingsResponse",
+        "type": "object"
+      },
       "WorkerRequest": {
         "additionalProperties": false,
         "properties": {
@@ -7566,7 +7641,8 @@
               {
                 "enum": [
                   "grounded",
-                  "insufficient_context"
+                  "insufficient_context",
+                  "web_grounded"
                 ],
                 "type": "string"
               },
@@ -10465,7 +10541,7 @@
     },
     "/api/v1/workspaces/{workspace_id}/ask": {
       "post": {
-        "description": "Retrieves relevant passages, then generates an answer that cites them as [n]. Every citation is verified against the passages actually provided; markers that don't match a passage are removed. When the documents don't contain the answer, `status` is \"insufficient_context\" and no citations are returned.",
+        "description": "Retrieves relevant passages, then generates an answer that cites them as [n]. Every citation is verified against the passages actually provided; markers that don't match a passage are removed. When the documents don't contain the answer, `status` is \"insufficient_context\" and no citations are returned. When the workspace allows web search and a provider is configured, the reply may instead be \"web_grounded\" with public web citations.",
         "operationId": "ask_api_v1_workspaces__workspace_id__ask_post",
         "parameters": [
           {
@@ -16376,6 +16452,110 @@
         "summary": "Speech to text (audio is not stored)",
         "tags": [
           "voice"
+        ]
+      }
+    },
+    "/api/v1/workspaces/{workspace_id}/web-search": {
+      "get": {
+        "operationId": "get_web_search_api_v1_workspaces__workspace_id__web_search_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "workspace_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Workspace Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WebSearchSettingsResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Web search settings for this workspace",
+        "tags": [
+          "web-search"
+        ]
+      },
+      "put": {
+        "operationId": "set_web_search_api_v1_workspaces__workspace_id__web_search_put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "workspace_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Workspace Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WebSearchEnabledRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WebSearchSettingsResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Allow or disallow AI web search when documents lack an answer (admins)",
+        "tags": [
+          "web-search"
         ]
       }
     }

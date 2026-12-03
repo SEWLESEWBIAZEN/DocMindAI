@@ -5,10 +5,12 @@ from __future__ import annotations
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from documind.application.ai.resolver import WorkspaceAI
+from documind.application.ports import WebSearchProvider
 from documind.application.rag.condense import QueryCondenser
 from documind.application.rag.orchestrator import GenerationOptions, RAGOrchestrator
 from documind.application.rag.retrieval import RetrievalOptions, RetrievalService
 from documind.core.config import Settings
+from documind.infrastructure.websearch import DuckDuckGoWebSearch
 
 
 def retrieval_service(session: AsyncSession, s: Settings, ai: WorkspaceAI) -> RetrievalService:
@@ -25,6 +27,12 @@ def retrieval_service(session: AsyncSession, s: Settings, ai: WorkspaceAI) -> Re
     )
 
 
+def web_search_provider(s: Settings) -> WebSearchProvider | None:
+    if s.web_search_provider == "duckduckgo":
+        return DuckDuckGoWebSearch(timeout_seconds=s.web_search_timeout_seconds)
+    return None
+
+
 def rag_orchestrator(retrieval: RetrievalService, s: Settings, ai: WorkspaceAI) -> RAGOrchestrator:
     return RAGOrchestrator(
         retrieval,
@@ -35,8 +43,10 @@ def rag_orchestrator(retrieval: RetrievalService, s: Settings, ai: WorkspaceAI) 
             context_max_tokens=s.rag_context_max_tokens,
             history_max_turns=s.conversation_history_turns,
             history_max_tokens=s.conversation_history_max_tokens,
+            web_search_max_results=s.web_search_max_results,
         ),
         condenser=QueryCondenser(
             ai.llm, enabled=s.conversation_condense_followups, temperature=s.llm_temperature
         ),
+        web_search=web_search_provider(s),
     )

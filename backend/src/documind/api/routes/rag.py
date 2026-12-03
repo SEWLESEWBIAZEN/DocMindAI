@@ -57,6 +57,7 @@ def answer_response(result: RagAnswer) -> AnswerResponse:
                 excerpt=c.excerpt,
                 label=c.label,
                 spoken_label=c.spoken_label,
+                url=c.url,
             )
             for c in result.citations
         ],
@@ -122,7 +123,9 @@ async def search(
         "Retrieves relevant passages, then generates an answer that cites them as [n]. "
         "Every citation is verified against the passages actually provided; markers "
         "that don't match a passage are removed. When the documents don't contain the "
-        'answer, `status` is "insufficient_context" and no citations are returned.'
+        'answer, `status` is "insufficient_context" and no citations are returned. '
+        "When the workspace allows web search and a provider is configured, the "
+        'reply may instead be "web_grounded" with public web citations.'
     ),
 )
 async def ask(body: AskRequest, ctx: WorkspaceCtx, rag: RAGOrchestratorDep) -> AnswerResponse:

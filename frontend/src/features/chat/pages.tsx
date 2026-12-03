@@ -772,6 +772,7 @@ function AssistantMessage({
         </span>
         DocuMind
         {message.answer_status === 'insufficient_context' && <Badge tone="warning">Not found in your documents</Badge>}
+        {message.answer_status === 'web_grounded' && <Badge tone="accent">Answered from the web</Badge>}
         {message.status === 'cancelled' && <Badge>Stopped</Badge>}
         {message.status === 'failed' && <Badge tone="danger">Failed</Badge>}
       </div>

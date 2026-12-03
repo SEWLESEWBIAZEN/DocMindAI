@@ -8,17 +8,28 @@ conversation service persists messages there):
 - ``generate()`` / ``stream_prepared()`` call the model and verify citations.
 
 ``answer()`` and ``stream()`` combine the two for one-shot questions.
+
+When the workspace allows it and a provider is configured, an answer that would
+otherwise be ``insufficient_context`` (no passages, or the model sentinel) is
+retried once from public web search and marked ``web_grounded`` on success.
 """
 
 from __future__ import annotations
 
+import logging
 import time
 import uuid
 from collections.abc import AsyncIterator, Sequence
 from dataclasses import dataclass, field
 from typing import Literal
 
-from documind.application.ports import ChatMessage, LLMDelta, LLMProvider, LLMUsage
+from documind.application.ports import (
+    ChatMessage,
+    LLMDelta,
+    LLMProvider,
+    LLMUsage,
+    WebSearchProvider,
+)
 from documind.application.rag.condense import QueryCondenser
 from documind.application.rag.prompting import PromptManager, select_history
 from documind.application.rag.retrieval import (
@@ -28,6 +39,7 @@ from documind.application.rag.retrieval import (
     ScopedDocument,
     SearchWarning,
 )
+from documind.application.rag.web_context import build_web_context
 from documind.domain.errors import (
     ConflictError,
     NotFoundError,
@@ -36,16 +48,26 @@ from documind.domain.errors import (
 )
 from documind.domain.identity.permissions import Permission
 from documind.domain.identity.policies import WorkspaceContext
-from documind.domain.processing.errors import ProcessingError, ProviderAccessError
+from documind.domain.processing.errors import (
+    PermanentProcessingError,
+    ProcessingError,
+    ProviderAccessError,
+    TransientProcessingError,
+)
 from documind.domain.processing.tokens import estimate_tokens
 from documind.domain.rag.citations import resolve_citations, split_insufficient, strip_markers
 from documind.domain.rag.context import build_context
 from documind.domain.rag.coverage import wants_document_coverage
 from documind.domain.rag.models import BuiltContext, Citation, ContextSource, Turn
-from documind.domain.rag.prompts import INSUFFICIENT_CONTEXT_ANSWER, INSUFFICIENT_CONTEXT_SENTINEL
+from documind.domain.rag.prompts import (
+    INSUFFICIENT_CONTEXT_ANSWER,
+    INSUFFICIENT_CONTEXT_SENTINEL,
+)
 from documind.infrastructure.database.repositories.visibility import viewer_of
 
-AnswerStatus = Literal["grounded", "insufficient_context"]
+logger = logging.getLogger(__name__)
+
+AnswerStatus = Literal["grounded", "insufficient_context", "web_grounded"]
 
 
 @dataclass(frozen=True, slots=True)
@@ -94,6 +116,7 @@ class GenerationOptions:
     context_max_tokens: int
     history_max_turns: int = 6
     history_max_tokens: int = 2000
+    web_search_max_results: int = 5
 
 
 @dataclass(frozen=True, slots=True)
@@ -103,6 +126,7 @@ class AnswerRequest:
     collection_ids: Sequence[uuid.UUID] | None = None
     top_k: int | None = None
     history: Sequence[Turn] = ()
+    allow_web_search: bool = False
 
 
 @dataclass(slots=True)
@@ -115,6 +139,8 @@ class PreparedAnswer:
     condense_usage: LLMUsage = field(default_factory=LLMUsage)
     started: float = field(default_factory=time.monotonic)
     scope_documents: tuple[ScopedDocument, ...] = ()
+    allow_web_search: bool = False
+    used_web_search: bool = False
 
 
 def _without_sentinel(text: str) -> str:
@@ -142,6 +168,7 @@ class RAGOrchestrator:
         options: GenerationOptions,
         prompts: PromptManager | None = None,
         condenser: QueryCondenser | None = None,
+        web_search: WebSearchProvider | None = None,
     ) -> None:
         self._retrieval = retrieval
         self._llm = llm
@@ -150,6 +177,7 @@ class RAGOrchestrator:
         self._condenser = condenser or QueryCondenser(
             llm, enabled=True, temperature=options.temperature
         )
+        self._web = web_search
 
     @property
     def prompt_version(self) -> str:
@@ -190,6 +218,7 @@ class RAGOrchestrator:
             condense_usage=condensed.usage if condensed else LLMUsage(),
             started=started,
             scope_documents=retrieval.scoped_documents,
+            allow_web_search=request.allow_web_search,
         )
 
     def _finish(
@@ -209,16 +238,23 @@ class RAGOrchestrator:
             # real model sometimes still writes [1] after the sentinel.
             text = strip_markers(resolved.text) or INSUFFICIENT_CONTEXT_ANSWER
             citations: tuple[Citation, ...] = ()
+            status: AnswerStatus = "insufficient_context"
+        elif prep.used_web_search:
+            text, citations = resolved.text, resolved.citations
+            status = "web_grounded"
         else:
             text, citations = resolved.text, resolved.citations
+            status = "grounded"
         return RagAnswer(
             answer=text,
-            status="insufficient_context" if insufficient else "grounded",
+            status=status,
             citations=citations,
             sources=prep.context.sources,
             warnings=tuple(prep.retrieval.warnings),
             model=model,
-            prompt_version=self._prompts.version,
+            prompt_version=(
+                self._prompts.web_version if prep.used_web_search else self._prompts.version
+            ),
             retrieval_mode=prep.retrieval.mode,
             usage=AnswerUsage(
                 input_tokens=(usage.input_tokens if usage else 0)
@@ -233,6 +269,8 @@ class RAGOrchestrator:
         )
 
     def _messages(self, prep: PreparedAnswer) -> list[ChatMessage]:
+        if prep.used_web_search:
+            return self._prompts.web_answer_messages(prep.question, prep.context, prep.history)
         return self._prompts.answer_messages(
             prep.question,
             prep.context,
@@ -240,7 +278,64 @@ class RAGOrchestrator:
             scope_titles=tuple(d.title for d in prep.scope_documents),
         )
 
+    def _can_web_fallback(self, prep: PreparedAnswer) -> bool:
+        return prep.allow_web_search and not prep.used_web_search and self._web is not None
+
+    async def _apply_web_fallback(self, prep: PreparedAnswer) -> bool:
+        """Replace document context with public web hits when the workspace allows it."""
+        if not self._can_web_fallback(prep):
+            return False
+        web = self._web
+        if web is None:  # pragma: no cover - guarded by _can_web_fallback
+            return False
+        query = prep.retrieval_query or prep.question
+        try:
+            hits = await web.search(query, limit=self._options.web_search_max_results)
+        except PermanentProcessingError as exc:
+            prep.retrieval.warnings.append(
+                SearchWarning(
+                    "web_search_empty",
+                    getattr(exc, "message", None) or str(exc) or "Web search returned no results.",
+                )
+            )
+            return False
+        except (TransientProcessingError, ProcessingError) as exc:
+            logger.warning("Web search fallback failed: %s", exc)
+            prep.retrieval.warnings.append(
+                SearchWarning(
+                    "web_search_unavailable",
+                    "Web search is temporarily unavailable; answering from documents only.",
+                )
+            )
+            return False
+        if not hits:
+            prep.retrieval.warnings.append(
+                SearchWarning("web_search_empty", "Web search returned no results.")
+            )
+            return False
+        prep.context = build_web_context(hits, max_tokens=self._options.context_max_tokens)
+        if not prep.context.sources:
+            return False
+        prep.used_web_search = True
+        prep.retrieval.warnings.append(
+            SearchWarning(
+                "web_search_used",
+                "Documents did not answer this; the reply draws on public web results.",
+            )
+        )
+        return True
+
     async def generate(self, prep: PreparedAnswer) -> RagAnswer:
+        if not prep.context.sources:
+            if await self._apply_web_fallback(prep):
+                return await self._generate_once(prep)
+            return self._finish(prep, "", model=None, usage=None)
+        result = await self._generate_once(prep)
+        if result.status == "insufficient_context" and await self._apply_web_fallback(prep):
+            return await self._generate_once(prep)
+        return result
+
+    async def _generate_once(self, prep: PreparedAnswer) -> RagAnswer:
         if not prep.context.sources:
             return self._finish(prep, "", model=None, usage=None)
         try:
@@ -259,7 +354,38 @@ class RAGOrchestrator:
         The beginning of the output is buffered until it can no longer be the
         insufficient-context sentinel, so the sentinel itself is never shown.
         Model failures raise ``ServiceUnavailableError`` from the iterator.
+
+        If web search is allowed and the documents are insufficient, the first
+        attempt is not shown and generation is retried once from the web.
         """
+        if not prep.context.sources and not await self._apply_web_fallback(prep):
+            final = self._finish(prep, "", model=None, usage=None)
+            yield AnswerDelta(final.answer)
+            yield AnswerCompleted(final)
+            return
+
+        hold_for_web = self._can_web_fallback(prep)
+        async for event in self._stream_model(prep, hold_insufficient=hold_for_web):
+            if isinstance(event, AnswerCompleted):
+                final = event.result
+                if final.status == "insufficient_context" and await self._apply_web_fallback(prep):
+                    async for web_event in self._stream_model(prep, hold_insufficient=False):
+                        yield web_event
+                    return
+                if not hold_for_web or final.status != "insufficient_context":
+                    # Grounded (or web) path already streamed deltas inside _stream_model
+                    # when hold_insufficient was false, or when the answer wasn't the sentinel.
+                    yield event
+                    return
+                # Held insufficient text: emit the verified insufficient answer once.
+                yield AnswerDelta(final.answer)
+                yield event
+                return
+            yield event
+
+    async def _stream_model(
+        self, prep: PreparedAnswer, *, hold_insufficient: bool
+    ) -> AsyncIterator[AnswerEvent]:
         if not prep.context.sources:
             final = self._finish(prep, "", model=None, usage=None)
             yield AnswerDelta(final.answer)
@@ -269,6 +395,7 @@ class RAGOrchestrator:
         pending = ""
         decided = False
         emitted = False
+        insufficient_prefix = False
         usage: LLMUsage | None = None
         model = self._llm.model
         try:
@@ -282,7 +409,7 @@ class RAGOrchestrator:
                     continue
                 raw.append(event.text)
                 if decided:
-                    if event.text:
+                    if event.text and not (hold_insufficient and insufficient_prefix):
                         emitted = True
                         yield AnswerDelta(event.text)
                     continue
@@ -293,8 +420,12 @@ class RAGOrchestrator:
                 ):
                     continue  # could still become the sentinel
                 decided = True
+                if head.startswith(INSUFFICIENT_CONTEXT_SENTINEL):
+                    insufficient_prefix = True
+                    if hold_insufficient:
+                        continue  # hold back; may retry from the web
                 visible = _without_sentinel(pending)
-                if visible:
+                if visible and not (hold_insufficient and insufficient_prefix):
                     emitted = True
                     yield AnswerDelta(visible)
         except ProcessingError as exc:
@@ -303,7 +434,7 @@ class RAGOrchestrator:
         if usage is None:
             usage = LLMUsage(output_tokens=estimate_tokens(text))
         final = self._finish(prep, text, model=model, usage=usage)
-        if not emitted:  # e.g. the model replied with only the sentinel
+        if not emitted and not (hold_insufficient and final.status == "insufficient_context"):
             yield AnswerDelta(final.answer)
         yield AnswerCompleted(final)
 
@@ -378,7 +509,13 @@ class RAGOrchestrator:
         collection_ids: Sequence[uuid.UUID] | None = None,
         top_k: int | None = None,
     ) -> RagAnswer:
-        request = AnswerRequest(question, document_ids, collection_ids, top_k)
+        request = AnswerRequest(
+            question,
+            document_ids,
+            collection_ids,
+            top_k,
+            allow_web_search=ctx.web_search_enabled,
+        )
         return await self.generate(await self.prepare(ctx, request))
 
     async def stream(
@@ -391,5 +528,11 @@ class RAGOrchestrator:
         top_k: int | None = None,
     ) -> AsyncIterator[AnswerEvent]:
         """Authorize and retrieve now; return the event stream for generation."""
-        request = AnswerRequest(question, document_ids, collection_ids, top_k)
+        request = AnswerRequest(
+            question,
+            document_ids,
+            collection_ids,
+            top_k,
+            allow_web_search=ctx.web_search_enabled,
+        )
         return self.stream_prepared(await self.prepare(ctx, request))

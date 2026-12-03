@@ -139,6 +139,9 @@ class MessageCitationResponse(BaseModel):
     document_available: bool = Field(
         description="False when the document has since been deleted or archived."
     )
+    url: str | None = Field(
+        default=None, description="Public web URL when this citation is from web search."
+    )
 
     @classmethod
     def of(cls, c: CitationInfo) -> MessageCitationResponse:
@@ -154,6 +157,7 @@ class MessageCitationResponse(BaseModel):
             label=c.label,
             spoken_label=c.spoken_label,
             document_available=c.document_available,
+            url=c.url,
         )
 
 
@@ -211,7 +215,7 @@ class MessageResponse(BaseModel):
     content: str
     status: Literal["streaming", "completed", "failed", "cancelled"]
     reply_to_id: uuid.UUID | None
-    answer_status: Literal["grounded", "insufficient_context"] | None
+    answer_status: Literal["grounded", "insufficient_context", "web_grounded"] | None
     citations: list[MessageCitationResponse]
     warnings: list[dict[str, Any]]
     error_code: str | None

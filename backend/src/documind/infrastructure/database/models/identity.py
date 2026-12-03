@@ -211,6 +211,11 @@ class Workspace(Base):
     voice_policy: Mapped[str] = mapped_column(
         String(16), default="enabled", server_default="enabled"
     )
+    #: When true, Ask may search the public web if the workspace documents
+    #: do not contain enough information (deployment must also configure a provider).
+    web_search_enabled: Mapped[bool] = mapped_column(
+        Boolean, default=False, server_default=text("false")
+    )
     organization_id: Mapped[uuid.UUID | None] = mapped_column(
         ForeignKey("organizations.id", ondelete="CASCADE"), unique=True
     )
