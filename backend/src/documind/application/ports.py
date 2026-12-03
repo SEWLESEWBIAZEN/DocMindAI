@@ -311,3 +311,21 @@ class ImageDescriber(Protocol):
     async def describe(
         self, image: bytes, *, media_type: str, context: str
     ) -> ImageDescription: ...
+
+
+# --------------------------------------------------------------------------- #
+# Public web search (workspace opt-in when documents lack an answer)
+# --------------------------------------------------------------------------- #
+
+
+@dataclass(frozen=True, slots=True)
+class WebSearchHit:
+    title: str
+    url: str
+    snippet: str
+
+
+class WebSearchProvider(Protocol):
+    """Search the public web. Raises Transient/PermanentProcessingError on failure."""
+
+    async def search(self, query: str, *, limit: int = 5) -> list[WebSearchHit]: ...

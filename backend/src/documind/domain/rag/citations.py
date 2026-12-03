@@ -102,15 +102,16 @@ def resolve_citations(
         citations.append(
             Citation(
                 number=n,
-                document_id=chunk.document_id,
+                document_id=None if chunk.url else chunk.document_id,
                 document_name=chunk.document_title,
-                chunk_id=chunk.chunk_id,
+                chunk_id=None if chunk.url else chunk.chunk_id,
                 page_start=chunk.page_start,
                 page_end=chunk.page_end,
                 heading_path=chunk.heading_path,
                 excerpt=_excerpt(chunk.text, " ".join(evidence.get(n, [])) + " " + question),
                 label=label,
                 spoken_label=spoken,
+                url=chunk.url,
             )
         )
     return ResolvedAnswer(text=text, citations=tuple(citations), invalid_markers=invalid)

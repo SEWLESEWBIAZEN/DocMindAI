@@ -73,15 +73,20 @@ class SearchResponse(BaseModel):
 
 class CitationResponse(BaseModel):
     number: int = Field(description="The [n] marker used in the answer text.")
-    document_id: uuid.UUID
+    document_id: uuid.UUID | None = Field(
+        description="Null for public web citations or once the document was deleted."
+    )
     document_name: str
-    chunk_id: uuid.UUID
+    chunk_id: uuid.UUID | None = Field(description="Null for public web citations.")
     page_start: int | None
     page_end: int | None
     heading_path: list[str]
     excerpt: str
     label: str = Field(description='Visual label, e.g. "MSA, p. 14".')
     spoken_label: str = Field(description='Screen-reader/voice label, e.g. "MSA, page 14".')
+    url: str | None = Field(
+        default=None, description="Public web URL when this citation is from web search."
+    )
 
 
 class UsageResponse(BaseModel):
@@ -92,7 +97,7 @@ class UsageResponse(BaseModel):
 
 class AnswerResponse(BaseModel):
     answer: str
-    status: Literal["grounded", "insufficient_context"]
+    status: Literal["grounded", "insufficient_context", "web_grounded"]
     citations: list[CitationResponse]
     warnings: list[WarningResponse]
     model: str | None

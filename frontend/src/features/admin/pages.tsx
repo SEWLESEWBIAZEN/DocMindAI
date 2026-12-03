@@ -34,6 +34,7 @@ import { sendEmailCode } from '../documents/api'
 import { DeleteAccountPanel, DeleteOrganizationPanel, EmailPanel, YourDataPanel } from '../account/panels'
 import { StepUpDialog } from '../documents/StepUpDialog'
 import { PlanPanel } from '../saas/PlanPanel'
+import { WorkspaceWebSearchPolicy } from '../settings/WebSearchPolicy'
 import { VoiceSettingsPanel, WorkspaceVoicePolicy } from '../voice/VoiceSettingsPanel'
 
 const ROLE_ORDER: Role[] = ['owner', 'admin', 'member', 'viewer']
@@ -497,6 +498,7 @@ export function SettingsPage() {
         {workspace.kind === 'organization' && can('workspace.update') && <MfaRequirementPanel />}
         {workspace.kind === 'organization' && can('workspace.update') && <SsoPanel />}
         <WorkspaceVoicePolicy />
+        <WorkspaceWebSearchPolicy />
         {can('audit.read') && <AuditLogPanel />}
         {workspace.kind === 'organization' && (
           <Panel title="Leave workspace" description="Owners must hand over ownership before leaving.">

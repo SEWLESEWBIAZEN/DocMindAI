@@ -207,6 +207,7 @@ class WorkspaceService:
             else mfa_verified_at,
             mfa_required=required,
             mfa_enrollment_deadline=self._deadline(workspace, user, required),
+            web_search_enabled=bool(workspace.web_search_enabled),
         )
 
     # -------------------------------------------------------------- listing

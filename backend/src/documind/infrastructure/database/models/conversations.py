@@ -140,7 +140,8 @@ class Message(Base):
         CheckConstraint("role IN ('user', 'assistant')", name="role_valid"),
         CheckConstraint(f"status IN {MESSAGE_STATUSES}", name="status_valid"),
         CheckConstraint(
-            "answer_status IS NULL OR answer_status IN ('grounded', 'insufficient_context')",
+            "answer_status IS NULL OR answer_status IN "
+            "('grounded', 'insufficient_context', 'web_grounded')",
             name="answer_status_valid",
         ),
         # At most one answer is being generated per conversation.
@@ -230,6 +231,8 @@ class MessageCitation(Base):
     excerpt: Mapped[str] = mapped_column(Text)
     label: Mapped[str] = mapped_column(String(400))
     spoken_label: Mapped[str] = mapped_column(String(400))
+    #: Public web URL when the citation is from workspace web search, not a document.
+    url: Mapped[str | None] = mapped_column(String(2000))
 
 
 class MessageFeedback(Base):

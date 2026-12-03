@@ -42,6 +42,8 @@ class WorkspaceContext:
     # ADR 0037: answers posted where others can read them (a Slack channel) use only
     # documents everyone in the workspace may see.
     public_only: bool = False
+    #: When true, Ask may search the public web if documents lack an answer.
+    web_search_enabled: bool = False
 
     def can(self, permission: Permission) -> bool:
         return permission in self.permissions

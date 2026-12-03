@@ -69,7 +69,9 @@ class ReplyFinalizer:
             message.error_code = None
             message.completed_at = now
             # A chunk can be replaced by re-processing while the answer streams.
-            live_chunks = await messages.existing_chunk_ids([c.chunk_id for c in result.citations])
+            live_chunks = await messages.existing_chunk_ids(
+                [c.chunk_id for c in result.citations if c.chunk_id is not None]
+            )
             rows = [
                 MessageCitation(
                     id=uuid.uuid4(),
@@ -77,7 +79,11 @@ class ReplyFinalizer:
                     message_id=message.id,
                     number=c.number,
                     document_id=c.document_id,
-                    chunk_id=c.chunk_id if c.chunk_id in live_chunks else None,
+                    chunk_id=(
+                        c.chunk_id
+                        if c.chunk_id is not None and c.chunk_id in live_chunks
+                        else None
+                    ),
                     document_name=c.document_name[:255],
                     page_start=c.page_start,
                     page_end=c.page_end,
@@ -85,6 +91,7 @@ class ReplyFinalizer:
                     excerpt=c.excerpt,
                     label=c.label[:400],
                     spoken_label=c.spoken_label[:400],
+                    url=(c.url[:2000] if c.url else None),
                 )
                 for c in result.citations
             ]

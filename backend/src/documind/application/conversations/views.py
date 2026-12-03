@@ -29,6 +29,8 @@ class CitationInfo:
     spoken_label: str
     # False once the document is deleted or archived (the snapshot stays readable).
     document_available: bool
+    #: Public web URL when this citation came from workspace web search.
+    url: str | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -124,7 +126,9 @@ def citation_info(c: MessageCitation, available: bool) -> CitationInfo:
         excerpt=c.excerpt,
         label=c.label,
         spoken_label=c.spoken_label,
-        document_available=available,
+        # Web citations have no document row; treat the URL as still available.
+        document_available=available or bool(c.url),
+        url=c.url,
     )
 
 

@@ -12,11 +12,13 @@ from documind.application.ports import (
     LLMStreamEnd,
     LLMStreamEvent,
     LLMUsage,
+    WebSearchHit,
 )
 from documind.application.rag.orchestrator import (
     AnswerCompleted,
     AnswerDelta,
     AnswerEvent,
+    AnswerRequest,
     GenerationOptions,
     RAGOrchestrator,
 )
@@ -60,12 +62,39 @@ class Ctx:
     workspace_id = uuid.uuid4()
     user_id = uuid.uuid4()
 
-    def __init__(self, permissions: set[Permission] | None = None) -> None:
+    def __init__(
+        self,
+        permissions: set[Permission] | None = None,
+        *,
+        web_search_enabled: bool = False,
+    ) -> None:
         self.permissions = permissions if permissions is not None else set(Permission)
+        self.web_search_enabled = web_search_enabled
 
     def require(self, permission: Permission) -> None:
         if permission not in self.permissions:
             raise PermissionDeniedError("no")
+
+
+class FakeWebSearch:
+    def __init__(
+        self, hits: list[WebSearchHit] | None = None, *, fail: Exception | None = None
+    ) -> None:
+        self.hits = hits or [
+            WebSearchHit(
+                title="Public renewal guide",
+                url="https://example.com/renewal",
+                snippet="Public sources say notice is sixty days.",
+            )
+        ]
+        self.fail = fail
+        self.calls: list[tuple[str, int]] = []
+
+    async def search(self, query: str, *, limit: int = 5) -> list[WebSearchHit]:
+        self.calls.append((query, limit))
+        if self.fail is not None:
+            raise self.fail
+        return self.hits[:limit]
 
 
 class FakeRetrieval:
@@ -112,11 +141,17 @@ class ScriptedLLM:
         return self._stream()
 
 
-def orchestrator(retrieval: FakeRetrieval, llm: ScriptedLLM) -> RAGOrchestrator:
+def orchestrator(
+    retrieval: FakeRetrieval,
+    llm: ScriptedLLM,
+    *,
+    web: FakeWebSearch | None = None,
+) -> RAGOrchestrator:
     return RAGOrchestrator(
         cast(Any, retrieval),
         llm,
         GenerationOptions(max_output_tokens=500, temperature=None, context_max_tokens=2000),
+        web_search=web,
     )
 
 
@@ -278,6 +313,102 @@ def test_prompt_manager_neutralizes_question() -> None:
     assert user.content.count("</question>") == 1
     assert "<system>" not in user.content
     assert context.text in user.content
+
+
+class TestWebSearchFallback:
+    async def test_no_sources_uses_web_when_allowed(self) -> None:
+        web = FakeWebSearch()
+        llm = ScriptedLLM("Public notice is sixty days [1].")
+        o = orchestrator(FakeRetrieval([]), llm, web=web)
+        prep = await o.prepare(
+            cast(Any, Ctx()),
+            AnswerRequest("notice period?", allow_web_search=True),
+        )
+        result = await o.generate(prep)
+        assert result.status == "web_grounded"
+        assert result.citations[0].url == "https://example.com/renewal"
+        assert result.citations[0].document_id is None
+        assert web.calls
+        assert any(w.code == "web_search_used" for w in result.warnings)
+        system = llm.calls[0][0].content.lower()
+        assert "web" in system
+
+    async def test_disabled_toggle_skips_web(self) -> None:
+        web = FakeWebSearch()
+        llm = ScriptedLLM("unused")
+        result = await orchestrator(FakeRetrieval([]), llm, web=web).answer(cast(Any, Ctx()), "q")
+        assert result.status == "insufficient_context"
+        assert web.calls == []
+        assert llm.calls == []
+
+    async def test_sentinel_retries_from_web(self) -> None:
+        web = FakeWebSearch()
+        texts = [
+            f"{INSUFFICIENT_CONTEXT_SENTINEL} Missing from docs.",
+            "From the web: sixty days [1].",
+        ]
+        llm = ScriptedLLM(texts[0])
+        calls: list[list[ChatMessage]] = []
+
+        async def generate(messages: list[ChatMessage], **_: Any) -> LLMResult:
+            calls.append(messages)
+            return LLMResult(texts[len(calls) - 1], LLMUsage(10, 5), "scripted-2026", "stop")
+
+        llm.generate = generate  # type: ignore[method-assign]
+        o = orchestrator(FakeRetrieval([NOTICE]), llm, web=web)
+        prep = await o.prepare(
+            cast(Any, Ctx()),
+            AnswerRequest("notice?", allow_web_search=True),
+        )
+        result = await o.generate(prep)
+        assert result.status == "web_grounded"
+        assert "sixty days" in result.answer
+        assert len(calls) == 2
+
+    async def test_stream_holds_insufficient_then_web(self) -> None:
+        web = FakeWebSearch()
+        rounds = [
+            [INSUFFICIENT_CONTEXT_SENTINEL, " From docs only."],
+            ["Web says ", "sixty days [1]."],
+        ]
+
+        class SwitchingLLM:
+            model = "scripted"
+
+            def __init__(self) -> None:
+                self.round = 0
+                self.calls: list[list[ChatMessage]] = []
+
+            async def generate(self, messages: list[ChatMessage], **_: Any) -> LLMResult:
+                self.calls.append(messages)
+                return LLMResult("unused", LLMUsage(1, 1), "scripted-2026", "stop")
+
+            def stream(
+                self, messages: list[ChatMessage], **_: Any
+            ) -> AsyncIterator[LLMStreamEvent]:
+                self.calls.append(messages)
+                pieces = rounds[self.round]
+                self.round += 1
+
+                async def gen() -> AsyncIterator[LLMStreamEvent]:
+                    for piece in pieces:
+                        yield LLMDelta(piece)
+                    yield LLMStreamEnd(LLMUsage(100, 20), "scripted-2026", "stop")
+
+                return gen()
+
+        switch = SwitchingLLM()
+        o = orchestrator(FakeRetrieval([NOTICE]), cast(Any, switch), web=web)
+        prep = await o.prepare(
+            cast(Any, Ctx()),
+            AnswerRequest("parking?", allow_web_search=True),
+        )
+        text, final = await collect(o.stream_prepared(prep))
+        assert "INSUFF" not in text
+        assert "sixty days" in text
+        assert final.result.status == "web_grounded"
+        assert web.calls
+        assert len(switch.calls) == 2
 
 
 def test_fuse_merges_signals_and_orders_by_rrf() -> None:

@@ -999,7 +999,7 @@ export interface paths {
         put?: never;
         /**
          * Answer a question from the workspace's documents, with citations
-         * @description Retrieves relevant passages, then generates an answer that cites them as [n]. Every citation is verified against the passages actually provided; markers that don't match a passage are removed. When the documents don't contain the answer, `status` is "insufficient_context" and no citations are returned.
+         * @description Retrieves relevant passages, then generates an answer that cites them as [n]. Every citation is verified against the passages actually provided; markers that don't match a passage are removed. When the documents don't contain the answer, `status` is "insufficient_context" and no citations are returned. When the workspace allows web search and a provider is configured, the reply may instead be "web_grounded" with public web citations.
          */
         post: operations["ask_api_v1_workspaces__workspace_id__ask_post"];
         delete?: never;
@@ -2285,6 +2285,24 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/workspaces/{workspace_id}/web-search": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Web search settings for this workspace */
+        get: operations["get_web_search_api_v1_workspaces__workspace_id__web_search_get"];
+        /** Allow or disallow AI web search when documents lack an answer (admins) */
+        put: operations["set_web_search_api_v1_workspaces__workspace_id__web_search_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -2404,7 +2422,7 @@ export interface components {
              * Status
              * @enum {string}
              */
-            status: "grounded" | "insufficient_context";
+            status: "grounded" | "insufficient_context" | "web_grounded";
             usage: components["schemas"]["UsageResponse"];
             /** Warnings */
             warnings: components["schemas"]["WarningResponse"][];
@@ -2631,14 +2649,14 @@ export interface components {
         CitationResponse: {
             /**
              * Chunk Id
-             * Format: uuid
+             * @description Null for public web citations.
              */
-            chunk_id: string;
+            chunk_id: string | null;
             /**
              * Document Id
-             * Format: uuid
+             * @description Null for public web citations or once the document was deleted.
              */
-            document_id: string;
+            document_id: string | null;
             /** Document Name */
             document_name: string;
             /** Excerpt */
@@ -2664,6 +2682,11 @@ export interface components {
              * @description Screen-reader/voice label, e.g. "MSA, page 14".
              */
             spoken_label: string;
+            /**
+             * Url
+             * @description Public web URL when this citation is from web search.
+             */
+            url?: string | null;
         };
         /** CitedValue */
         CitedValue: {
@@ -3591,6 +3614,11 @@ export interface components {
             page_start: number | null;
             /** Spoken Label */
             spoken_label: string;
+            /**
+             * Url
+             * @description Public web URL when this citation is from web search.
+             */
+            url?: string | null;
         };
         /** MessageFeedbackRequest */
         MessageFeedbackRequest: {
@@ -5072,6 +5100,24 @@ export interface components {
             /** Message */
             message: string;
         };
+        /** WebSearchEnabledRequest */
+        WebSearchEnabledRequest: {
+            /** Enabled */
+            enabled: boolean;
+        };
+        /** WebSearchSettingsResponse */
+        WebSearchSettingsResponse: {
+            /**
+             * Enabled
+             * @description When true, Ask may search the public web if the workspace documents do not contain enough information.
+             */
+            enabled: boolean;
+            /**
+             * Provider Configured
+             * @description Whether this deployment has a web search provider configured.
+             */
+            provider_configured: boolean;
+        };
         /** WorkerRequest */
         WorkerRequest: {
             /** Name */
@@ -5163,7 +5209,7 @@ export interface components {
         /** MessageResponse */
         documind__api__schemas__conversations__MessageResponse: {
             /** Answer Status */
-            answer_status: ("grounded" | "insufficient_context") | null;
+            answer_status: ("grounded" | "insufficient_context" | "web_grounded") | null;
             /** Citations */
             citations: components["schemas"]["MessageCitationResponse"][];
             /** Completed At */
@@ -10381,6 +10427,72 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["TranscriptResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_web_search_api_v1_workspaces__workspace_id__web_search_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspace_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WebSearchSettingsResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    set_web_search_api_v1_workspaces__workspace_id__web_search_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspace_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WebSearchEnabledRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WebSearchSettingsResponse"];
                 };
             };
             /** @description Validation Error */

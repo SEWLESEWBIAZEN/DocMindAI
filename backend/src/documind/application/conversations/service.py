@@ -384,7 +384,13 @@ class ConversationService:
         turns = await self._messages.turns(conversation.id, before_sequence=history_before)
         prepared = await self._orchestrator.prepare(
             ctx,
-            AnswerRequest(question=question, document_ids=docs, collection_ids=cols, history=turns),
+            AnswerRequest(
+                question=question,
+                document_ids=docs,
+                collection_ids=cols,
+                history=turns,
+                allow_web_search=ctx.web_search_enabled,
+            ),
         )
         now = utcnow()
         sequence = await self._messages.max_sequence(conversation.id)

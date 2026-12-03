@@ -7,7 +7,8 @@ import { sourceHref } from './citations'
 
 export function CitationCard({ citation, active, onPreview }: { citation: Citation; active: boolean; onPreview?: () => void }) {
   const { base } = useWorkspace()
-  const href = citation.document_available ? sourceHref(base, citation) : null
+  const webUrl = citation.url ?? null
+  const href = !webUrl && citation.document_available ? sourceHref(base, citation) : null
   return (
     <div className={`citation-card${active ? ' citation-card--active' : ''}`} data-cite={citation.number} id={`cite-card-${citation.number}`}>
       <div className="citation-card__head">
@@ -20,7 +21,19 @@ export function CitationCard({ citation, active, onPreview }: { citation: Citati
         </span>
       </div>
       <p className="citation-card__excerpt">“{citation.excerpt}”</p>
-      {href ? (
+      {webUrl ? (
+        <span className="row citation-card__links">
+          <a
+            href={webUrl}
+            className="citation-card__link"
+            target="_blank"
+            rel="noopener noreferrer"
+            aria-label={`Open web source ${citation.spoken_label}`}
+          >
+            Open web source <Icon name="arrowRight" size={13} />
+          </a>
+        </span>
+      ) : href ? (
         <span className="row citation-card__links">
           {onPreview && (
             <button type="button" className="link-button citation-card__link" aria-label={`Preview ${citation.spoken_label}`} onClick={onPreview}>
@@ -39,4 +52,3 @@ export function CitationCard({ citation, active, onPreview }: { citation: Citati
     </div>
   )
 }
-

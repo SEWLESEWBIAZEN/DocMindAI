@@ -14,6 +14,9 @@ from documind.domain.rag.prompts import (
     SCOPE_TEMPLATE,
     SYSTEM_PROMPT,
     USER_TEMPLATE,
+    WEB_PROMPT_VERSION,
+    WEB_SYSTEM_PROMPT,
+    WEB_USER_TEMPLATE,
 )
 
 _MARKERS = re.compile(r"\s*\[\d+(?:\s*[,;]\s*\d+)*\]")
@@ -75,3 +78,24 @@ class PromptManager:
         )
         messages.append(ChatMessage("user", user))
         return messages
+
+    def web_answer_messages(
+        self,
+        question: str,
+        context: BuiltContext,
+        history: Sequence[Turn] = (),
+    ) -> list[ChatMessage]:
+        messages = [ChatMessage("system", WEB_SYSTEM_PROMPT)]
+        for turn in history:
+            messages.append(ChatMessage("user", neutralize(turn.question)))
+            messages.append(ChatMessage("assistant", neutralize(strip_markers(turn.answer))))
+        user = WEB_USER_TEMPLATE.format(
+            sources=context.text,
+            question=neutralize(question.strip()),
+        )
+        messages.append(ChatMessage("user", user))
+        return messages
+
+    @property
+    def web_version(self) -> str:
+        return WEB_PROMPT_VERSION
