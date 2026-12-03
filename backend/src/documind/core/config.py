@@ -159,7 +159,7 @@ class Settings(BaseSettings):
     # Public web search when workspace documents lack an answer (workspace toggle
     # still defaults off). "duckduckgo" needs no API key; "none" disables it.
     web_search_provider: Literal["duckduckgo", "none"] = "duckduckgo"
-    web_search_timeout_seconds: float = Field(default=15.0, gt=0)
+    web_search_timeout_seconds: float = Field(default=8.0, gt=0)
     web_search_max_results: int = Field(default=5, ge=1, le=10)
     rate_limit_ai_per_user: int = Field(default=30, ge=1)
     # ADR 0037: requests per minute for each workspace API key.

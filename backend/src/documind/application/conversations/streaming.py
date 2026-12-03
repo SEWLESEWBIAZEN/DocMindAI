@@ -86,6 +86,8 @@ class StreamOptions:
     heartbeat_seconds: float = 15.0
     cancel_poll_seconds: float = 0.5
     touch_seconds: float = 30.0
+    # Persist streamed text in chunks so crashes/disconnects keep what was shown.
+    partial_save_chars: int = 240
 
 
 @dataclass(frozen=True, slots=True)
@@ -131,6 +133,7 @@ class ReplyRunner:
 
         producer = asyncio.create_task(produce(), name=f"answer-{message_id}")
         partial: list[str] = []
+        saved_len = 0
         finished = False
         loop = asyncio.get_running_loop()
         opts = self._options
@@ -156,6 +159,11 @@ class ReplyRunner:
                 if now - last_touch >= opts.touch_seconds:
                     last_touch = now
                     await self._finalizer.touch(message_id)
+                    # Also flush any unsaved text with the heartbeat write.
+                    text = "".join(partial)
+                    if len(text) > saved_len:
+                        await self._finalizer.save_partial(message_id, text)
+                        saved_len = len(text)
                 if item is None:
                     if now - last_event >= opts.heartbeat_seconds:
                         last_event = now
@@ -164,6 +172,10 @@ class ReplyRunner:
                 last_event = now
                 if isinstance(item, AnswerDelta):
                     partial.append(item.text)
+                    text = "".join(partial)
+                    if len(text) - saved_len >= opts.partial_save_chars:
+                        await self._finalizer.save_partial(message_id, text)
+                        saved_len = len(text)
                     yield ReplyDelta(item.text)
                 elif isinstance(item, AnswerCompleted):
                     finished = True

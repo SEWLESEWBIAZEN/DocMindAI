@@ -368,9 +368,12 @@ class TestWebSearchFallback:
     async def test_stream_holds_insufficient_then_web(self) -> None:
         web = FakeWebSearch()
         rounds = [
-            [INSUFFICIENT_CONTEXT_SENTINEL, " From docs only."],
+            # Trailing document text must not be drained once the sentinel is clear.
+            [INSUFFICIENT_CONTEXT_SENTINEL, " From docs only.", " more unused."],
             ["Web says ", "sixty days [1]."],
         ]
+        # (round, pieces_yielded) sampled before each yield so GeneratorExit still records it.
+        progress: list[tuple[int, int]] = []
 
         class SwitchingLLM:
             model = "scripted"
@@ -388,10 +391,14 @@ class TestWebSearchFallback:
             ) -> AsyncIterator[LLMStreamEvent]:
                 self.calls.append(messages)
                 pieces = rounds[self.round]
+                round_index = self.round
                 self.round += 1
 
                 async def gen() -> AsyncIterator[LLMStreamEvent]:
+                    seen = 0
                     for piece in pieces:
+                        seen += 1
+                        progress.append((round_index, seen))
                         yield LLMDelta(piece)
                     yield LLMStreamEnd(LLMUsage(100, 20), "scripted-2026", "stop")
 
@@ -409,6 +416,9 @@ class TestWebSearchFallback:
         assert final.result.status == "web_grounded"
         assert web.calls
         assert len(switch.calls) == 2
+        # First round stops right after the sentinel instead of reading unused text.
+        assert [n for r, n in progress if r == 0] == [1]
+        assert [n for r, n in progress if r == 1] == [1, 2]
 
 
 def test_fuse_merges_signals_and_orders_by_rrf() -> None:

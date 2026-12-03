@@ -37,7 +37,7 @@ def _unwrap(href: str) -> str:
 
 
 class DuckDuckGoWebSearch:
-    def __init__(self, *, timeout_seconds: float = 15.0) -> None:
+    def __init__(self, *, timeout_seconds: float = 8.0) -> None:
         self._timeout = timeout_seconds
 
     async def search(self, query: str, *, limit: int = 5) -> list[WebSearchHit]:

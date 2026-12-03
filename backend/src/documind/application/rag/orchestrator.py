@@ -356,7 +356,9 @@ class RAGOrchestrator:
         Model failures raise ``ServiceUnavailableError`` from the iterator.
 
         If web search is allowed and the documents are insufficient, the first
-        attempt is not shown and generation is retried once from the web.
+        attempt is held (not shown). As soon as the insufficient-context sentinel
+        is confirmed, generation stops and we retry once from the web — we do not
+        wait for the rest of the unused document answer.
         """
         if not prep.context.sources and not await self._apply_web_fallback(prep):
             final = self._finish(prep, "", model=None, usage=None)
@@ -423,7 +425,9 @@ class RAGOrchestrator:
                 if head.startswith(INSUFFICIENT_CONTEXT_SENTINEL):
                     insufficient_prefix = True
                     if hold_insufficient:
-                        continue  # hold back; may retry from the web
+                        # Stop the unused document answer immediately and let the
+                        # caller fall through to web search.
+                        break
                 visible = _without_sentinel(pending)
                 if visible and not (hold_insufficient and insufficient_prefix):
                     emitted = True

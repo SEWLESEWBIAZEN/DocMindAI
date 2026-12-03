@@ -73,6 +73,7 @@ class FakeFinalizer:
     def __init__(self, complete_returns: bool = True) -> None:
         self.completed: list[RagAnswer] = []
         self.stopped: list[tuple[str, str, str]] = []
+        self.partials: list[str] = []
         self.touched = 0
         self._complete_returns = complete_returns
 
@@ -88,6 +89,10 @@ class FakeFinalizer:
 
     async def touch(self, message_id: uuid.UUID) -> bool:
         self.touched += 1
+        return True
+
+    async def save_partial(self, message_id: uuid.UUID, partial: str) -> bool:
+        self.partials.append(partial)
         return True
 
 
@@ -247,3 +252,21 @@ async def test_completion_after_sweep_is_reported_as_interrupted() -> None:
     failed = events[-1]
     assert isinstance(failed, ReplyFailed)
     assert failed.code == "reply_interrupted"
+
+
+async def test_partial_text_is_saved_in_batches() -> None:
+    fin = FakeFinalizer()
+    script = [
+        AnswerDelta("aaaa"),
+        AnswerDelta("bbbb"),
+        AnswerDelta("cccc"),
+        AnswerCompleted(RESULT),
+    ]
+    events = await events_of(
+        runner(ScriptedOrchestrator(script), fin, partial_save_chars=8).run(
+            cast(Any, None), STARTED
+        )
+    )
+    assert [e.text for e in events if isinstance(e, ReplyDelta)] == ["aaaa", "bbbb", "cccc"]
+    assert fin.partials == ["aaaabbbb"]  # flushed once 8 chars accumulated
+    assert isinstance(events[-1], ReplyCompleted)
