@@ -215,6 +215,10 @@ class MessageRepository:
         )
         return (await self._s.execute(stmt)).scalar_one_or_none()
 
+    async def get_by_id(self, message_id: uuid.UUID) -> Message | None:
+        stmt = select(Message).where(Message.id == message_id)
+        return (await self._s.execute(stmt)).scalar_one_or_none()
+
     async def get_for_update(self, message_id: uuid.UUID) -> Message | None:
         stmt = select(Message).where(Message.id == message_id).with_for_update()
         return (await self._s.execute(stmt)).scalar_one_or_none()

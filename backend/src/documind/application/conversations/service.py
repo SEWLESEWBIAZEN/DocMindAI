@@ -8,6 +8,7 @@ conversation that doesn't exist.
 
 from __future__ import annotations
 
+import asyncio
 import uuid
 from collections.abc import AsyncIterator, Sequence
 from dataclasses import dataclass
@@ -18,7 +19,9 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from documind.application.conversations.feedback import clean_feedback
 from documind.application.conversations.streaming import (
+    ReplyCancelled,
     ReplyCompleted,
+    ReplyDelta,
     ReplyEvent,
     ReplyFailed,
     ReplyRunner,
@@ -515,6 +518,52 @@ class ConversationService:
         except Exception as exc:
             raise ServiceUnavailableError("Couldn't cancel right now. Please try again.") from exc
         return message_info(message)
+
+    async def follow(
+        self, ctx: WorkspaceContext, conversation_id: uuid.UUID, message_id: uuid.UUID
+    ) -> AsyncIterator[ReplyEvent]:
+        """Reattach to an in-flight answer after refresh (or open a late subscriber).
+
+        Generation is not tied to this iterator: closing it does not cancel the job.
+        Only ``cancel`` stops generation. Events are polled from the database so any
+        API worker can serve the stream.
+        """
+        conversation = await self._require(ctx, conversation_id)
+        message = await self._messages.get(ctx.workspace_id, conversation.id, message_id)
+        if message is None or message.role != "assistant":
+            raise NotFoundError("Message not found.")
+        async for event in self._poll_until_done(message.id, initial=message_info(message)):
+            yield event
+
+    async def _poll_until_done(
+        self, message_id: uuid.UUID, *, initial: MessageInfo
+    ) -> AsyncIterator[ReplyEvent]:
+        # Caller already rendered ``initial.content``; only emit new suffixes.
+        last = initial.content
+        info = initial
+        while info.status == "streaming":
+            await asyncio.sleep(0.25)
+            loaded = await self._runner.finalizer.load(message_id)
+            if loaded is None:
+                yield ReplyFailed(None, "not_found", "Message not found.")
+                return
+            info = loaded
+            if info.content.startswith(last) and len(info.content) > len(last):
+                yield ReplyDelta(info.content[len(last) :])
+                last = info.content
+            elif info.content != last:
+                yield ReplyDelta(info.content)
+                last = info.content
+        if info.status == "completed":
+            yield ReplyCompleted(info)
+        elif info.status == "cancelled":
+            yield ReplyCancelled(info)
+        else:
+            yield ReplyFailed(
+                info,
+                info.error_code or "failed",
+                "Something went wrong while answering. Please try again.",
+            )
 
 
 async def collect(started: StartedReply) -> MessageInfo:

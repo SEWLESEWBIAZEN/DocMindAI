@@ -131,8 +131,8 @@ class ReplyFinalizer:
     async def save_partial(self, message_id: uuid.UUID, partial: str) -> bool:
         """Persist streamed text so far without ending the answer.
 
-        Used so a disconnect or crash keeps what the user already saw, instead of
-        waiting to write the full answer once at the end.
+        Lets a refreshed browser catch up from the database while generation
+        continues in the background.
         """
         async with self._sessions() as session:
             message = await MessageRepository(session).get_for_update(message_id)
@@ -141,3 +141,18 @@ class ReplyFinalizer:
             message.content = partial
             await session.commit()
             return True
+
+    async def load(self, message_id: uuid.UUID) -> MessageInfo | None:
+        """Read the message (with citations when finished) on a fresh session."""
+        async with self._sessions() as session:
+            messages = MessageRepository(session)
+            message = await messages.get_by_id(message_id)
+            if message is None:
+                return None
+            citations: tuple = ()
+            if message.status == "completed":
+                by_id = await messages.citations(message.workspace_id, [message.id])
+                citations = tuple(
+                    citation_info(row, available) for row, available in by_id.get(message.id, [])
+                )
+            return message_info(message, citations)

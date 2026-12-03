@@ -163,6 +163,9 @@ async def test_user_cancel_keeps_partial_and_is_never_completed() -> None:
     partial, status, code = fin.stopped[0]
     assert (status, code) == ("cancelled", "cancelled_by_user")
     assert partial.startswith("w0 w1 w2 ")
+    deadline = asyncio.get_running_loop().time() + 2
+    while not orchestrator.closed and asyncio.get_running_loop().time() < deadline:
+        await asyncio.sleep(0.05)
     assert orchestrator.closed  # generation stopped
     assert MID not in cancellation.requested  # flag cleared
 
@@ -201,34 +204,24 @@ async def test_stream_ending_without_completion_fails() -> None:
     assert fin.stopped[0][1:] == ("failed", "no_answer")
 
 
-async def test_client_disconnect_records_cancelled() -> None:
+async def test_client_disconnect_keeps_generating() -> None:
     fin = FakeFinalizer()
-    script = [AnswerDelta(f"w{i} ") for i in range(50)] + [AnswerCompleted(RESULT)]
+    script = [AnswerDelta(f"w{i} ") for i in range(20)] + [AnswerCompleted(RESULT)]
     orchestrator = ScriptedOrchestrator(script, delay=0.01)
     stream = runner(orchestrator, fin).run(cast(Any, None), STARTED)
     async for event in stream:
         if isinstance(event, ReplyDelta):
             break
-    await stream.aclose()  # what the server does when the client goes away
-    assert fin.completed == []
-    assert fin.stopped == [("w0 ", "cancelled", "client_disconnected")]
+    await stream.aclose()  # browser refresh / navigation
+    # Generation continues and finalizes in the background.
+    deadline = asyncio.get_running_loop().time() + 5
+    while asyncio.get_running_loop().time() < deadline:
+        if fin.completed or fin.stopped:
+            break
+        await asyncio.sleep(0.05)
+    assert fin.completed == [RESULT]
+    assert fin.stopped == []
     assert orchestrator.closed
-
-
-async def test_task_cancellation_records_cancelled() -> None:
-    fin = FakeFinalizer()
-    orchestrator = ScriptedOrchestrator([AnswerDelta("a "), AnswerCompleted(RESULT)], delay=10)
-
-    async def consume() -> None:
-        async for _ in runner(orchestrator, fin).run(cast(Any, None), STARTED):
-            pass
-
-    task = asyncio.create_task(consume())
-    await asyncio.sleep(0.05)
-    task.cancel()
-    with pytest.raises(asyncio.CancelledError):
-        await task
-    assert fin.stopped == [("", "cancelled", "client_disconnected")]
 
 
 async def test_heartbeats_and_touches_while_model_is_silent() -> None:
@@ -268,5 +261,5 @@ async def test_partial_text_is_saved_in_batches() -> None:
         )
     )
     assert [e.text for e in events if isinstance(e, ReplyDelta)] == ["aaaa", "bbbb", "cccc"]
-    assert fin.partials == ["aaaabbbb"]  # flushed once 8 chars accumulated
+    assert fin.partials == ["aaaabbbb"]
     assert isinstance(events[-1], ReplyCompleted)

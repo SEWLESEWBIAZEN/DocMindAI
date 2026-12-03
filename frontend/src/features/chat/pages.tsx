@@ -33,6 +33,7 @@ import {
   conversationKeys,
   createConversation,
   deleteConversation,
+  followReply,
   getConversation,
   listConversations,
   listMessages,
@@ -135,7 +136,7 @@ export function ChatPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [routeId, location.state])
 
-  // Leaving the page closes the stream; the server records the answer as cancelled.
+  // Leaving the page drops the SSE subscription only; generation keeps running.
   useEffect(() => () => controller.current?.abort(), [])
 
   const detail = useQuery({
@@ -156,6 +157,11 @@ export function ChatPage() {
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [history.data])
+
+  const resumeInflight = useRef<string | null>(null)
+  useEffect(() => {
+    resumeInflight.current = null
+  }, [activeId])
 
   useTitle(detail.data?.title ?? 'Ask')
 
@@ -325,8 +331,30 @@ export function ChatPage() {
       setLive((current) => (current && !abort.signal.aborted ? null : current))
       refreshLists()
       void queryClient.invalidateQueries({ queryKey: conversationKeys.detail(ws, conversationId) })
+      void queryClient.invalidateQueries({ queryKey: conversationKeys.messages(ws, conversationId) })
     }
   }
+
+  // After refresh, reattach to an answer that is still generating in the background.
+  useEffect(() => {
+    if (!activeId || !history.data || live !== null) return
+    const inflight = [...history.data.items]
+      .reverse()
+      .find((m) => m.role === 'assistant' && m.status === 'streaming')
+    if (!inflight || resumeInflight.current === inflight.id) return
+    resumeInflight.current = inflight.id
+    const conversationId = activeId
+    setMessages(history.data.items.filter((m) => m.id !== inflight.id))
+    setLive({
+      user: null,
+      pendingQuestion: null,
+      assistant: inflight,
+      text: inflight.content,
+      stopping: false,
+    })
+    void runStream(conversationId, (options) => followReply(ws, conversationId, inflight.id, options))
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [activeId, history.data, live])
 
   const ask = async (question: string) => {
     const content = question.trim()

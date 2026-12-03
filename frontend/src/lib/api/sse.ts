@@ -1,8 +1,8 @@
 /**
  * Minimal Server-Sent Events reader over fetch (EventSource can't POST or send
  * headers). Yields `{event, data}` for each event; comment lines (keep-alives)
- * are skipped. Aborting the signal closes the connection, which the backend
- * treats as a cancel.
+ * are skipped. Aborting the signal closes this subscription only — Ask
+ * generation continues in the background until Stop or completion.
  */
 export interface SseEvent {
   event: string
