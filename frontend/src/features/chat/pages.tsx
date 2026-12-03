@@ -163,6 +163,18 @@ export function ChatPage() {
     resumeInflight.current = null
   }, [activeId])
 
+  // If the server already finished the in-flight answer (refresh / missed SSE
+  // terminal event), drop the live caret and show the persisted message.
+  useEffect(() => {
+    const id = live?.assistant?.id
+    if (!id || !history.data) return
+    const row = history.data.items.find((m) => m.id === id)
+    if (!row || row.status === 'streaming') return
+    resumeInflight.current = id
+    setLive(null)
+    setMessages((items) => [...items.filter((m) => m.id !== row.id), row])
+  }, [history.data, live?.assistant?.id])
+
   useTitle(detail.data?.title ?? 'Ask')
 
   const updateJumpVisibility = useCallback(() => {
@@ -272,9 +284,12 @@ export function ChatPage() {
           break
         }
         case 'answer.completed': {
-          const final = event.message
-          persist(conversationId, (items) => [...items.filter((m) => m.id !== final.id), final])
+          // Clear the caret first so a handler error can't leave "writing…" stuck.
           setLive(null)
+          const final = event.message
+          if (!final) break
+          resumeInflight.current = final.id
+          persist(conversationId, (items) => [...items.filter((m) => m.id !== final.id), final])
           const r = reading.current
           if (r.active) {
             voice.append(splitSentences(withoutMarkers(r.text.slice(r.offset))))
@@ -292,21 +307,21 @@ export function ChatPage() {
           break
         }
         case 'answer.cancelled':
-          if (event.message) {
-            const stopped = event.message
-            persist(conversationId, (items) => [...items, stopped])
-          }
           setLive(null)
+          if (event.message) {
+            resumeInflight.current = event.message.id
+            persist(conversationId, (items) => [...items.filter((m) => m.id !== event.message!.id), event.message!])
+          }
           setAnnouncement('Answer stopped.')
           if (reading.current.active) voice.stop()
           reading.current.active = false
           break
         case 'answer.error':
-          if (event.message) {
-            const failed = event.message
-            persist(conversationId, (items) => [...items, failed])
-          }
           setLive(null)
+          if (event.message) {
+            resumeInflight.current = event.message.id
+            persist(conversationId, (items) => [...items.filter((m) => m.id !== event.message!.id), event.message!])
+          }
           toast.error(event.detail)
           if (reading.current.active) voice.stop()
           reading.current.active = false
@@ -328,7 +343,9 @@ export function ChatPage() {
       if (!created && restoreDraft) setDraft(restoreDraft)
     } finally {
       if (controller.current === abort) controller.current = null
-      setLive((current) => (current && !abort.signal.aborted ? null : current))
+      // Always drop the live caret when this subscription ends. If generation is
+      // still running server-side, the resume effect reattaches from history.
+      setLive(null)
       refreshLists()
       void queryClient.invalidateQueries({ queryKey: conversationKeys.detail(ws, conversationId) })
       void queryClient.invalidateQueries({ queryKey: conversationKeys.messages(ws, conversationId) })
