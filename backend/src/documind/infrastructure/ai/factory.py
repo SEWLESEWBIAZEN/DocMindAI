@@ -25,6 +25,11 @@ from documind.infrastructure.speech.openai_provider import OpenAISpeechProvider
 
 logger = logging.getLogger(__name__)
 
+# Matches Settings.llm_model's default. Used when the platform answer model is not
+# OpenAI (e.g. LLM_PROVIDER=anthropic with LLM_MODEL=claude-…): BYOK OpenAI keys
+# must be probed and wired against OpenAI-suitable models, never Claude.
+_OPENAI_CHAT_FALLBACK = "gpt-5.4-mini"
+
 
 class ProviderAdapterFactory:
     def __init__(
@@ -38,14 +43,21 @@ class ProviderAdapterFactory:
 
     # ------------------------------------------------------------------ models
 
+    def _openai_chat_default(self) -> str:
+        s = self._settings
+        if s.llm_provider == "openai":
+            return s.llm_model
+        return _OPENAI_CHAT_FALLBACK
+
     def models(self, provider: str, options: Mapping[str, str]) -> dict[Capability, str]:
         s = self._settings
         if provider != "openai":
             raise ValueError(f"provider {provider!r} is not available")
+        chat_default = self._openai_chat_default()
         return {
             Capability.EMBEDDING: options.get("embedding_model") or s.embedding_model,
-            Capability.CHAT: options.get("chat_model") or s.llm_model,
-            Capability.VISION: options.get("vision_model") or s.vision_model or s.llm_model,
+            Capability.CHAT: options.get("chat_model") or chat_default,
+            Capability.VISION: options.get("vision_model") or s.vision_model or chat_default,
             Capability.SPEECH_TO_TEXT: options.get("stt_model") or s.stt_model,
             Capability.TEXT_TO_SPEECH: options.get("tts_model") or s.tts_model,
         }

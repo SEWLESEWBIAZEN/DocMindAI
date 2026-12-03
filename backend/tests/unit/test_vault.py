@@ -15,6 +15,7 @@ from pydantic import SecretStr, ValidationError
 from documind.application.credentials.vault import hint_for
 from documind.core.config import Settings, credential_key_ring
 from documind.domain.ai.providers import PROVIDERS, clean_settings
+from documind.domain.billing.plans import Capability
 from documind.infrastructure.ai.factory import ProviderAdapterFactory
 from documind.infrastructure.security.vault import EnvelopeCipher, LocalKeyRing, VaultError
 from documind.main import create_app
@@ -133,9 +134,63 @@ async def test_validation_accepts_a_working_key(settings: Settings) -> None:
             200, json={"id": "m", "object": "model", "created": 0, "owned_by": "x"}
         )
 
-    result = await _factory(settings, handler).validate("openai", KEY, {})
+    factory = _factory(settings, handler)
+    result = await factory.validate("openai", KEY, {})
     assert result.ok
-    assert seen == [f"/v1/models/{settings.embedding_model}", f"/v1/models/{settings.llm_model}"]
+    chat = factory.models("openai", {})[Capability.CHAT]
+    assert seen == [f"/v1/models/{settings.embedding_model}", f"/v1/models/{chat}"]
+
+
+async def test_openai_validation_ignores_platform_claude_model(
+    make_settings: SettingsFactory,
+) -> None:
+    """Platform answers may use Anthropic; OpenAI BYOK must not probe Claude."""
+    settings = make_settings(
+        llm_provider="anthropic",
+        llm_model="claude-opus-5-5",
+        anthropic_api_key=SecretStr("sk-ant-test"),
+        embedding_provider="openai",
+        openai_api_key=SecretStr("sk-platform"),
+        embedding_model="text-embedding-3-small",
+    )
+    seen: list[str] = []
+
+    def handler(request: httpx2.Request) -> httpx2.Response:
+        seen.append(request.url.path)
+        return httpx2.Response(
+            200, json={"id": "m", "object": "model", "created": 0, "owned_by": "openai"}
+        )
+
+    factory = _factory(settings, handler)
+    models = factory.models("openai", {})
+    assert models[Capability.CHAT] == "gpt-5.4-mini"
+    assert "claude" not in models[Capability.CHAT]
+    assert models[Capability.VISION] == "gpt-5.4-mini"
+
+    result = await factory.validate("openai", KEY, {})
+    assert result.ok
+    assert seen == [
+        "/v1/models/text-embedding-3-small",
+        "/v1/models/gpt-5.4-mini",
+    ]
+    assert all("claude" not in path for path in seen)
+
+    # Explicit OpenAI overrides still win; Claude must never be inherited.
+    overridden = factory.models("openai", {"chat_model": "gpt-4.1-mini"})
+    assert overridden[Capability.CHAT] == "gpt-4.1-mini"
+
+
+async def test_openai_byok_inherits_platform_openai_chat_model(
+    make_settings: SettingsFactory,
+) -> None:
+    settings = make_settings(
+        llm_provider="openai",
+        llm_model="gpt-4.1-mini",
+        openai_api_key=SecretStr("sk-platform"),
+        embedding_provider="openai",
+    )
+    factory = ProviderAdapterFactory(settings)
+    assert factory.models("openai", {})[Capability.CHAT] == "gpt-4.1-mini"
 
 
 @pytest.mark.parametrize(
@@ -174,7 +229,6 @@ async def test_built_adapters_use_the_workspace_key(settings: Settings) -> None:
         )
 
     adapters = _factory(settings, handler).build("openai", KEY, {"embedding_model": "emb-x"})
-    from documind.domain.billing.plans import Capability
 
     emb = adapters[Capability.EMBEDDING]
     assert emb.model == "emb-x"
