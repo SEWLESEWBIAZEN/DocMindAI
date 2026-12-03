@@ -24,6 +24,18 @@ from documind.infrastructure.database.repositories.visibility import viewer_of
 NAME_MAX = 100
 DESCRIPTION_MAX = 500
 
+# Keep refresh aligned with CollectionRepository reads (omit Sign ``kind`` until needed).
+_COLLECTION_REFRESH = (
+    "id",
+    "workspace_id",
+    "name",
+    "description",
+    "restricted",
+    "created_by_user_id",
+    "created_at",
+    "updated_at",
+)
+
 
 @dataclass(frozen=True, slots=True)
 class CollectionInfo:
@@ -140,7 +152,7 @@ class CollectionService:
             },
         )
         await self._session.commit()
-        await self._session.refresh(collection)
+        await self._session.refresh(collection, attribute_names=list(_COLLECTION_REFRESH))
         return await self._info(ctx, collection)
 
     async def _commit_unique(self) -> None:
@@ -178,7 +190,7 @@ class CollectionService:
             details={"name": name},
         )
         await self._commit_unique()
-        await self._session.refresh(collection)
+        await self._session.refresh(collection, attribute_names=list(_COLLECTION_REFRESH))
         return await self._info(ctx, collection, 0)
 
     async def list(self, ctx: WorkspaceContext) -> list[CollectionInfo]:
@@ -222,7 +234,7 @@ class CollectionService:
             target_id=collection.id,
         )
         await self._commit_unique()
-        await self._session.refresh(collection)
+        await self._session.refresh(collection, attribute_names=list(_COLLECTION_REFRESH))
         return await self._info(ctx, collection)
 
     async def delete(self, ctx: WorkspaceContext, collection_id: uuid.UUID) -> None:

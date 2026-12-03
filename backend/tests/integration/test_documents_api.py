@@ -584,6 +584,48 @@ def test_collections(api: Api) -> None:
     )
 
 
+def test_list_collections_without_kind_column(api: Api) -> None:
+    """Sign M1 added document_collections.kind; listing must not 500 if that
+    migration is not applied yet (GET /collections selects only API fields)."""
+    ada = api.signup("ada@example.com")
+    ws = ws_of(api, ada)
+    base = f"/api/v1/workspaces/{ws}"
+    created = api.client.post(f"{base}/collections", json={"name": "Pre-Sign"}, headers=ada)
+    assert created.status_code == 201, created.text
+    cid = created.json()["id"]
+
+    async def alter_kind(*, drop: bool) -> None:
+        engine = create_async_engine(api.settings.database_url.get_secret_value())
+        try:
+            async with engine.begin() as conn:
+                if drop:
+                    await conn.execute(
+                        text("ALTER TABLE document_collections DROP COLUMN IF EXISTS kind")
+                    )
+                else:
+                    await conn.execute(
+                        text(
+                            "ALTER TABLE document_collections ADD COLUMN IF NOT EXISTS "
+                            "kind varchar(16) NOT NULL DEFAULT 'standard'"
+                        )
+                    )
+        finally:
+            await engine.dispose()
+
+    try:
+        asyncio.run(alter_kind(drop=True))
+        listed = api.client.get(f"{base}/collections", headers=ada)
+        assert listed.status_code == 200, listed.text
+        body = listed.json()
+        assert body[0]["id"] == cid
+        assert body[0]["name"] == "Pre-Sign"
+        detail = api.client.get(f"{base}/collections/{cid}", headers=ada)
+        assert detail.status_code == 200, detail.text
+        assert detail.json()["document_count"] == 0
+    finally:
+        asyncio.run(alter_kind(drop=False))
+
+
 def test_document_audit_events(api: Api) -> None:
     ada = api.signup("ada@example.com")
     org = api.create_org(ada)["id"]

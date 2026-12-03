@@ -10,6 +10,7 @@ from typing import Literal
 from sqlalchemy import Select, delete, func, or_, select
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import load_only
 
 from documind.infrastructure.database.models import (
     Document,
@@ -20,6 +21,20 @@ from documind.infrastructure.database.models import (
 from documind.infrastructure.database.repositories.visibility import (
     collection_visible,
     document_visible,
+)
+
+# Columns the Collections API reads today. ``kind`` (Sign / ADR design §15 C4) is
+# intentionally omitted: listing must not require that migration column, and the
+# API response does not expose it yet.
+_COLLECTION_READ = load_only(
+    DocumentCollection.id,
+    DocumentCollection.workspace_id,
+    DocumentCollection.name,
+    DocumentCollection.description,
+    DocumentCollection.restricted,
+    DocumentCollection.created_by_user_id,
+    DocumentCollection.created_at,
+    DocumentCollection.updated_at,
 )
 
 SortField = Literal["created_at", "updated_at", "title", "size_bytes"]
@@ -185,10 +200,14 @@ class CollectionRepository:
     async def get(
         self, workspace_id: uuid.UUID, collection_id: uuid.UUID, *, viewer: uuid.UUID | None = None
     ) -> DocumentCollection | None:
-        stmt = select(DocumentCollection).where(
-            DocumentCollection.workspace_id == workspace_id,
-            DocumentCollection.id == collection_id,
-            collection_visible(viewer),
+        stmt = (
+            select(DocumentCollection)
+            .options(_COLLECTION_READ)
+            .where(
+                DocumentCollection.workspace_id == workspace_id,
+                DocumentCollection.id == collection_id,
+                collection_visible(viewer),
+            )
         )
         return (await self._s.execute(stmt)).scalar_one_or_none()
 
@@ -217,6 +236,7 @@ class CollectionRepository:
         )
         stmt = (
             select(DocumentCollection, count)
+            .options(_COLLECTION_READ)
             .where(DocumentCollection.workspace_id == workspace_id, collection_visible(viewer))
             .order_by(func.lower(DocumentCollection.name))
         )
