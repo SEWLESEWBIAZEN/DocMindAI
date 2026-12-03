@@ -167,35 +167,47 @@ def test_cancel_mid_stream(setup: tuple[Api, dict[str, str], str, str], mailbox:
         assert r2.status_code != 409
 
 
-def test_client_disconnect_stops_generation(
+def test_client_disconnect_keeps_generating(
     setup: tuple[Api, dict[str, str], str, str], mailbox: Mailbox
 ) -> None:
     api, h, w, cid = setup
     llm = SlowLLM()
     with live_server(api.settings, mailbox, llm) as url, httpx.Client(base_url=url) as client:
         headers = {**h, "Accept": "text/event-stream"}
+        mid = None
         with client.stream(
             "POST", f"{base(w)}/{cid}/messages", json={"content": "Who reviews?"}, headers=headers
         ) as r:
             deltas = 0
-            for name, _ in _events(r):
+            for name, data in _events(r):
+                if name == "message.created":
+                    mid = data["assistant_message"]["id"]
                 if name == "answer.delta":
                     deltas += 1
                     if deltas == 2:
-                        break  # leaving the block closes the connection
-        assert llm.closed.wait(5), "generation kept running after the client left"
-        assert not llm.finished_cleanly.is_set()
+                        break  # leaving the block closes the connection — must not cancel
+        assert mid is not None
+        assert llm.finished_cleanly.wait(15), "generation should finish after the client left"
         row = wait_for(
             lambda: next(
                 iter(
                     sql(
                         api,
                         "SELECT status, error_code, content FROM messages "
-                        "WHERE role = 'assistant' AND status <> 'streaming'",
+                        "WHERE id = :id AND status <> 'streaming'",
+                        id=mid,
                     )
                 ),
                 None,
             )
         )
-        assert (row.status, row.error_code) == ("cancelled", "client_disconnected")
-        assert row.content.startswith("word0 word1 ")
+        assert row.status == "completed"
+        assert row.error_code is None
+        assert "word0" in row.content
+        # Reattach endpoint reports the finished message.
+        with client.stream(
+            "GET", f"{base(w)}/{cid}/messages/{mid}/events", headers=headers
+        ) as follow:
+            assert follow.status_code == 200
+            names = [name for name, _ in _events(follow)]
+        assert "answer.completed" in names

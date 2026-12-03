@@ -73,9 +73,10 @@ POST or send headers.
 
 - The chat route is a single optional-segment route (`chat/:conversationId?`).
   A new conversation is created on the first question and the URL updates
-  without remounting, so the stream isn't interrupted.
-- Stop calls the cancel endpoint. Leaving the page aborts the request, which
-  the backend records as `client_disconnected` (ADR 0016).
+  without remounting, so the live subscription isn't interrupted.
+- Stop calls the cancel endpoint only. Leaving or refreshing aborts the SSE
+  subscription but generation continues; on load, a `streaming` assistant
+  message is reattached via `GET …/messages/{id}/events` (ADR 0016).
 - The final `answer.completed` message replaces the streamed text, so a
   citation marker removed during verification disappears.
 

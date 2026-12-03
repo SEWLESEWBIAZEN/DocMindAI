@@ -9,7 +9,8 @@ Event types (``event:`` field; ``data:`` is JSON):
 - ``answer.error``     ``{code, detail, message}``
 
 Comment lines (``: keep-alive``) are sent while the model is silent so proxies
-don't close the connection.
+don't close the connection. Closing the SSE subscription does **not** cancel
+generation; use ``POST …/cancel`` for that.
 """
 
 from __future__ import annotations
@@ -17,6 +18,7 @@ from __future__ import annotations
 import json
 from collections.abc import AsyncIterator
 from typing import Any
+from uuid import UUID
 
 from fastapi.responses import StreamingResponse
 
@@ -26,6 +28,7 @@ from documind.application.conversations.streaming import (
     ReplyCancelled,
     ReplyCompleted,
     ReplyDelta,
+    ReplyEvent,
     ReplyFailed,
     ReplyHeartbeat,
     ReplyStarted,
@@ -50,9 +53,11 @@ def _message(m: Any) -> Any:
     return MessageResponse.of(m).model_dump(mode="json") if m is not None else None
 
 
-async def encode(started: StartedReply) -> AsyncIterator[bytes]:
-    message_id = str(started.assistant_message.id)
-    async for event in started.events:
+async def encode_events(
+    events: AsyncIterator[ReplyEvent], *, message_id: UUID
+) -> AsyncIterator[bytes]:
+    mid = str(message_id)
+    async for event in events:
         if isinstance(event, ReplyStarted):
             yield _event(
                 "message.created",
@@ -62,7 +67,7 @@ async def encode(started: StartedReply) -> AsyncIterator[bytes]:
                 },
             )
         elif isinstance(event, ReplyDelta):
-            yield _event("answer.delta", {"message_id": message_id, "text": event.text})
+            yield _event("answer.delta", {"message_id": mid, "text": event.text})
         elif isinstance(event, ReplyHeartbeat):
             yield b": keep-alive\n\n"
         elif isinstance(event, ReplyCompleted):
@@ -76,5 +81,18 @@ async def encode(started: StartedReply) -> AsyncIterator[bytes]:
             )
 
 
+async def encode(started: StartedReply) -> AsyncIterator[bytes]:
+    async for chunk in encode_events(started.events, message_id=started.assistant_message.id):
+        yield chunk
+
+
 def event_stream(started: StartedReply) -> StreamingResponse:
     return StreamingResponse(encode(started), media_type="text/event-stream", headers=SSE_HEADERS)
+
+
+def follow_stream(events: AsyncIterator[ReplyEvent], message_id: UUID) -> StreamingResponse:
+    return StreamingResponse(
+        encode_events(events, message_id=message_id),
+        media_type="text/event-stream",
+        headers=SSE_HEADERS,
+    )

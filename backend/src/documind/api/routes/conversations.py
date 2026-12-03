@@ -30,7 +30,7 @@ from documind.api.schemas.conversations import (
     SendMessageRequest,
     SourcesRequest,
 )
-from documind.api.sse import event_stream, wants_event_stream
+from documind.api.sse import event_stream, follow_stream, wants_event_stream
 from documind.application.conversations.service import StartedReply, collect
 
 router = APIRouter(prefix="/workspaces/{workspace_id}/conversations", tags=["conversations"])
@@ -40,8 +40,8 @@ _STREAM_DOC = (
     "Send `Accept: text/event-stream` to stream the answer as Server-Sent Events "
     "(`message.created`, `answer.delta`…, then `answer.completed`, `answer.cancelled` or "
     "`answer.error`). Otherwise the call waits and returns the finished answer. "
-    "Disconnecting cancels generation; the partial answer is saved as `cancelled`, "
-    "never as `completed`."
+    "Closing the stream (refresh, navigation) does **not** stop generation — only "
+    "`POST …/cancel` does. Reattach with `GET …/messages/{id}/events`."
 )
 
 
@@ -178,6 +178,26 @@ async def get_message(
     conversations: ConversationServiceDep,
 ) -> MessageResponse:
     return MessageResponse.of(await conversations.message(ctx, conversation_id, message_id))
+
+
+@router.get(
+    "/{conversation_id}/messages/{message_id}/events",
+    summary="Follow an answer that is still generating",
+    description=(
+        "Server-Sent Events for an assistant message. Use after a refresh while status is "
+        "`streaming`. Closing this subscription does not cancel generation."
+    ),
+    response_class=StreamingResponse,
+    responses={200: {"content": {"text/event-stream": {}}}},
+)
+async def follow_message_events(
+    conversation_id: uuid.UUID,
+    message_id: uuid.UUID,
+    ctx: WorkspaceCtx,
+    conversations: ConversationServiceDep,
+) -> StreamingResponse:
+    events = conversations.follow(ctx, conversation_id, message_id)
+    return follow_stream(events, message_id)
 
 
 @router.get(

@@ -85,25 +85,24 @@ async function errorFrom(response: Response): Promise<ApiError> {
 }
 
 /**
- * POST and read the answer as Server-Sent Events. Aborting `signal` closes
- * the connection; the server then stops generating and saves the partial
- * answer as cancelled.
+ * Read an answer as Server-Sent Events. Aborting `signal` only closes this
+ * subscription — generation keeps running until Stop (`cancelReply`) or completion.
  */
-export async function streamReply(
+async function readReplyStream(
   path: string,
-  body: unknown,
+  init: { method: string; body?: unknown },
   { signal, onEvent }: { signal?: AbortSignal; onEvent: (event: StreamEvent) => void },
 ): Promise<void> {
   const send = async (token: string | null) =>
     fetch(`/api/v1${path}`, {
-      method: 'POST',
+      method: init.method,
       headers: {
         Accept: 'text/event-stream',
-        'Content-Type': 'application/json',
+        ...(init.body !== undefined ? { 'Content-Type': 'application/json' } : {}),
         [CSRF_HEADER]: '1',
         ...(token ? { Authorization: `Bearer ${token}` } : {}),
       },
-      body: body === undefined ? undefined : JSON.stringify(body),
+      body: init.body === undefined ? undefined : JSON.stringify(init.body),
       signal,
     })
   let response = await send(await validAccessToken())
@@ -124,6 +123,15 @@ export async function streamReply(
   }
 }
 
+/** POST a question (or regenerate) and stream the answer. */
+export async function streamReply(
+  path: string,
+  body: unknown,
+  options: { signal?: AbortSignal; onEvent: (event: StreamEvent) => void },
+): Promise<void> {
+  return readReplyStream(path, { method: 'POST', body }, options)
+}
+
 export function sendMessage(
   ws: string,
   conversationId: string,
@@ -140,6 +148,20 @@ export function regenerate(
   options: { signal?: AbortSignal; onEvent: (event: StreamEvent) => void },
 ): Promise<void> {
   return streamReply(`${base(ws)}/${conversationId}/messages/${messageId}/regenerate`, undefined, options)
+}
+
+/** Reattach to an answer that is still generating after a refresh. */
+export function followReply(
+  ws: string,
+  conversationId: string,
+  messageId: string,
+  options: { signal?: AbortSignal; onEvent: (event: StreamEvent) => void },
+): Promise<void> {
+  return readReplyStream(
+    `${base(ws)}/${conversationId}/messages/${messageId}/events`,
+    { method: 'GET' },
+    options,
+  )
 }
 
 export type { Conversation }

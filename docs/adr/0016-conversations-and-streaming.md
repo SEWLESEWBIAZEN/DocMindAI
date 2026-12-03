@@ -2,6 +2,7 @@
 
 - Status: Accepted
 - Date: 2026-11-24
+- Updated: 2026-12-03 (background generation across refresh)
 - Amends: ADR 0015 (source filters combine as a union; prompt `rag-answer-v2`)
 
 ## Context
@@ -79,21 +80,27 @@ deltas), `answer.cancelled` and `answer.error`. While the model is silent,
 `: keep-alive` comments go out every 15 s. Responses send
 `Cache-Control: no-cache, no-transform` and `X-Accel-Buffering: no`.
 
-The model runs in a producer task that feeds a queue. The response consumes
-the queue and also:
+Generation runs in a **background job** that outlives any single SSE
+subscriber. The HTTP response (or a later `GET …/messages/{id}/events`
+reattach) only *subscribes*. Closing the subscription (refresh, navigation)
+does **not** stop the model. Only:
 
-- polls a **Redis cancel flag** every 0.5 s, so `POST …/cancel` works from any
-  API process;
-- touches the message's `updated_at` regularly as a liveness heartbeat;
-- on cancel, failure or **client disconnect**, cancels the producer (which
-  stops token generation) and stores the partial text as `cancelled`
-  (`cancelled_by_user` or `client_disconnected`) or `failed` (the error code).
-  These terminal writes are **shielded** from cancellation.
+- `POST …/cancel` (Redis cancel flag, polled every 0.5 s),
+- model/pipeline failure, or
+- process death (stale sweeper)
+
+ends the job early. The job also:
+
+- touches the message's `updated_at` as a liveness heartbeat;
+- writes partial text to the database in batches so a refresh can catch up;
+- finalizes with shielded writes as `completed`, `cancelled`
+  (`cancelled_by_user`), or `failed`.
 
 Every finalizing write is conditional on the message still being `streaming`.
 **Crash recovery:** a beat task (`sweep_stale_replies`, every 60 s), plus a
 check on each send, marks answers with no heartbeat for 5 minutes as `failed`
-(`interrupted`).
+(`interrupted`). Reattach after refresh uses DB polling on
+`GET …/messages/{id}/events` so any API worker can serve the stream.
 
 ## Alternatives considered
 
@@ -101,16 +108,16 @@ check on each send, marks answers with no heartbeat for 5 minutes as `failed`
   because conversations often contain personal working notes. Explicit sharing
   and compliance access for admins can come later (Phase 8) as a policy, not as
   a different storage model.
-- **Keep generating after a disconnect, so a reload shows the full answer.**
-  Rejected: it spends tokens nobody asked for and needs detached background
-  tasks that don't survive restarts. A disconnect cancels; the partial answer
-  is kept and the user can regenerate.
+- **Cancel on disconnect.** Rejected (2026-12-03): users expect refresh to keep
+  the answer running; only Stop should cancel. Detached in-process jobs plus
+  DB partials / reattach cover the common case; API process death still falls
+  back to the stale sweeper.
 - **WebSockets.** Unnecessary: the stream is one-way and cancellation is a
   normal HTTP call. SSE works through standard proxies and HTTP/2.
-- **Resumable streams (`Last-Event-ID`).** Deferred. Clients reload the
-  message instead; completed answers are always persisted.
-- **Writing each delta to the database.** Too much write load. Only terminal
-  states and periodic heartbeats are written.
+- **Resumable streams (`Last-Event-ID`).** Deferred. Reattach polls persisted
+  partial content; completed answers are always persisted.
+- **Writing every delta to the database.** Avoided. Partial text is flushed in
+  batches (~240 characters) plus heartbeats; terminal states are written once.
 
 ## Consequences
 

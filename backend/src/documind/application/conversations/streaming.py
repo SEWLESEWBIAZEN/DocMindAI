@@ -1,19 +1,13 @@
 """Runs one answer from the model to the database, as a stream of events.
 
-The model runs in a producer task feeding a queue. The consumer (this
-generator, iterated by the HTTP response) forwards deltas, emits heartbeats
-while the model is silent, polls for cancel requests and keeps the message's
-database heartbeat fresh. However the stream ends, the message ends in exactly
-one terminal state:
+Generation is owned by a background ``ReplyJob`` that outlives any single HTTP
+subscriber. Browser refresh or navigation only drops the SSE subscription;
+the model keeps running and finalizes the message. Only an explicit cancel
+(``POST …/cancel`` → Redis flag), a model/pipeline failure, or process death
+(stale sweeper) ends the job early.
 
-- ``completed`` (verified answer + citations) when the model finished;
-- ``cancelled`` when the user asked to stop (``cancelled_by_user``) or the
-  client went away (``client_disconnected``);
-- ``failed`` when the model or the pipeline failed.
-
-Incomplete answers are never marked completed. The finalization on disconnect
-is shielded from cancellation; if the process itself dies, the stale-stream
-sweeper fails the message later.
+Subscribers receive the same event types as before. Disconnecting a subscriber
+never marks the answer ``client_disconnected``.
 """
 
 from __future__ import annotations
@@ -23,7 +17,7 @@ import contextlib
 import logging
 import uuid
 from collections.abc import AsyncGenerator, AsyncIterator
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 import anyio
 
@@ -86,6 +80,7 @@ class StreamOptions:
     heartbeat_seconds: float = 15.0
     cancel_poll_seconds: float = 0.5
     touch_seconds: float = 30.0
+    partial_save_chars: int = 240
 
 
 @dataclass(frozen=True, slots=True)
@@ -94,49 +89,107 @@ class _Failure:
 
 
 _DONE = object()
+_TERMINAL = (ReplyCompleted, ReplyCancelled, ReplyFailed)
 
 
-class ReplyRunner:
+class ReplyJob:
+    """One in-flight answer. Subscribers attach/detach without stopping it."""
+
     def __init__(
         self,
+        *,
+        message_id: uuid.UUID,
         orchestrator: RAGOrchestrator,
         finalizer: ReplyFinalizer,
         cancellation: CancellationRegistry,
         options: StreamOptions,
+        started: ReplyStarted,
+        prepared: PreparedAnswer,
     ) -> None:
+        self.message_id = message_id
         self._orchestrator = orchestrator
         self._finalizer = finalizer
         self._cancellation = cancellation
         self._options = options
+        self._started = started
+        self._prepared = prepared
+        self._history: list[ReplyEvent] = []
+        self._queues: list[asyncio.Queue[ReplyEvent | None]] = []
+        self._done = asyncio.Event()
+        self._task: asyncio.Task[None] | None = None
+        self._lock = asyncio.Lock()
 
-    async def run(
-        self, prepared: PreparedAnswer, started: ReplyStarted
-    ) -> AsyncGenerator[ReplyEvent]:
-        message_id = started.assistant_message.id
+    @property
+    def done(self) -> bool:
+        return self._done.is_set()
+
+    def start(self) -> None:
+        if self._task is not None:
+            return
+        self._task = asyncio.create_task(self._run(), name=f"answer-{self.message_id}")
+
+    async def subscribe(self, *, include_started: bool = True) -> AsyncGenerator[ReplyEvent]:
+        """Yield events for one SSE client. Closing this generator does not stop the job."""
+        queue: asyncio.Queue[ReplyEvent | None] = asyncio.Queue()
+        async with self._lock:
+            snapshot = list(self._history)
+            if not self._done.is_set():
+                self._queues.append(queue)
+        try:
+            for event in snapshot:
+                if isinstance(event, ReplyStarted) and not include_started:
+                    continue
+                yield event
+                if isinstance(event, _TERMINAL):
+                    return
+            if self._done.is_set():
+                return
+            while True:
+                item = await queue.get()
+                if item is None:
+                    return
+                yield item
+                if isinstance(item, _TERMINAL):
+                    return
+        finally:
+            async with self._lock:
+                with contextlib.suppress(ValueError):
+                    self._queues.remove(queue)
+
+    async def _publish(self, event: ReplyEvent) -> None:
+        async with self._lock:
+            self._history.append(event)
+            queues = list(self._queues)
+        for queue in queues:
+            await queue.put(event)
+
+    async def _run(self) -> None:
+        message_id = self.message_id
         queue: asyncio.Queue[object] = asyncio.Queue()
 
         async def produce() -> None:
             try:
                 with usage_source("message", message_id):
                     events: AsyncIterator[AnswerEvent] = self._orchestrator.stream_prepared(
-                        prepared
+                        self._prepared
                     )
                     async for event in events:
                         await queue.put(event)
                 await queue.put(_DONE)
             except asyncio.CancelledError:
                 raise
-            except BaseException as exc:  # forwarded to the consumer
+            except BaseException as exc:
                 await queue.put(_Failure(exc))
 
-        producer = asyncio.create_task(produce(), name=f"answer-{message_id}")
+        producer = asyncio.create_task(produce(), name=f"answer-llm-{message_id}")
         partial: list[str] = []
+        saved_len = 0
         finished = False
         loop = asyncio.get_running_loop()
         opts = self._options
         last_event = last_poll = last_touch = loop.time()
         try:
-            yield started
+            await self._publish(self._started)
             while True:
                 timeout = max(0.0, min(opts.cancel_poll_seconds, opts.heartbeat_seconds))
                 try:
@@ -151,43 +204,55 @@ class ReplyRunner:
                         message = await self._stop(
                             message_id, partial, "cancelled", "cancelled_by_user"
                         )
-                        yield ReplyCancelled(message)
+                        await self._publish(ReplyCancelled(message))
                         return
                 if now - last_touch >= opts.touch_seconds:
                     last_touch = now
                     await self._finalizer.touch(message_id)
+                    text = "".join(partial)
+                    if len(text) > saved_len:
+                        await self._finalizer.save_partial(message_id, text)
+                        saved_len = len(text)
                 if item is None:
                     if now - last_event >= opts.heartbeat_seconds:
                         last_event = now
-                        yield ReplyHeartbeat()
+                        await self._publish(ReplyHeartbeat())
                     continue
                 last_event = now
                 if isinstance(item, AnswerDelta):
                     partial.append(item.text)
-                    yield ReplyDelta(item.text)
+                    text = "".join(partial)
+                    if len(text) - saved_len >= opts.partial_save_chars:
+                        await self._finalizer.save_partial(message_id, text)
+                        saved_len = len(text)
+                    await self._publish(ReplyDelta(item.text))
                 elif isinstance(item, AnswerCompleted):
                     finished = True
-                    with anyio.CancelScope(shield=True):  # never half-write an answer
+                    with anyio.CancelScope(shield=True):
                         completed = await self._finalizer.complete(message_id, item.result)
                     if completed is None:
-                        yield ReplyFailed(
-                            None,
-                            "reply_interrupted",
-                            "The answer was interrupted. Please ask again.",
+                        await self._publish(
+                            ReplyFailed(
+                                None,
+                                "reply_interrupted",
+                                "The answer was interrupted. Please ask again.",
+                            )
                         )
                     else:
-                        yield ReplyCompleted(completed)
+                        await self._publish(ReplyCompleted(completed))
                     return
                 elif isinstance(item, _Failure):
                     finished = True
                     code, detail = self._describe(item.error)
                     message = await self._stop(message_id, partial, "failed", code)
-                    yield ReplyFailed(message, code, detail)
+                    await self._publish(ReplyFailed(message, code, detail))
                     return
-                else:  # _DONE without a completion: treat as a failure
+                else:
                     finished = True
                     message = await self._stop(message_id, partial, "failed", "no_answer")
-                    yield ReplyFailed(message, "no_answer", "No answer was produced.")
+                    await self._publish(
+                        ReplyFailed(message, "no_answer", "No answer was produced.")
+                    )
                     return
         finally:
             producer.cancel()
@@ -195,7 +260,7 @@ class ReplyRunner:
                 with contextlib.suppress(BaseException):
                     await producer
                 if not finished:
-                    # The client disconnected (or the response was torn down).
+                    # Owner task torn down (process shutdown) — not a browser refresh.
                     try:
                         await self._finalizer.stop(
                             message_id,
@@ -206,6 +271,12 @@ class ReplyRunner:
                     except Exception:
                         logger.exception("could not record an interrupted answer")
                 await self._cancellation.clear(message_id)
+                self._done.set()
+                async with self._lock:
+                    queues = list(self._queues)
+                    self._queues.clear()
+                for q in queues:
+                    await q.put(None)
 
     async def _stop(
         self, message_id: uuid.UUID, partial: list[str], status: str, code: str
@@ -223,3 +294,50 @@ class ReplyRunner:
             return error.code, error.message
         logger.error("answer generation failed", exc_info=error)
         return "internal_error", "Something went wrong while answering. Please try again."
+
+
+@dataclass
+class ReplyRunner:
+    """Starts background answer jobs and hands subscribers their event streams."""
+
+    orchestrator: RAGOrchestrator
+    finalizer: ReplyFinalizer
+    cancellation: CancellationRegistry
+    options: StreamOptions
+    _jobs: dict[uuid.UUID, ReplyJob] = field(default_factory=dict)
+
+    def run(
+        self, prepared: PreparedAnswer, started: ReplyStarted
+    ) -> AsyncGenerator[ReplyEvent]:
+        """Start generation in the background and subscribe this caller to it."""
+        job = ReplyJob(
+            message_id=started.assistant_message.id,
+            orchestrator=self.orchestrator,
+            finalizer=self.finalizer,
+            cancellation=self.cancellation,
+            options=self.options,
+            started=started,
+            prepared=prepared,
+        )
+        self._jobs[job.message_id] = job
+        job.start()
+
+        async def events() -> AsyncGenerator[ReplyEvent]:
+            try:
+                async for event in job.subscribe(include_started=True):
+                    yield event
+            finally:
+                # Drop the registry entry once the job has finished; keep it while
+                # streaming so a same-process reconnect can attach without DB polling.
+                if job.done:
+                    self._jobs.pop(job.message_id, None)
+
+        return events()
+
+    def local_job(self, message_id: uuid.UUID) -> ReplyJob | None:
+        job = self._jobs.get(message_id)
+        if job is None or job.done:
+            if job is not None:
+                self._jobs.pop(message_id, None)
+            return None
+        return job
