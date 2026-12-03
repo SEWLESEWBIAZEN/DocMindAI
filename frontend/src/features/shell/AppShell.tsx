@@ -171,6 +171,7 @@ function Sidebar({
     { to: `${base}/conversations`, label: 'Conversations', icon: 'history', permission: 'conversations.use' },
     { to: `${base}/upload`, label: 'Upload', icon: 'upload', permission: 'documents.write' },
     { to: `${base}/extract`, label: 'Extract', icon: 'flask', permission: 'documents.read' },
+    { to: `${base}/signatures`, label: 'Signatures', icon: 'signature', permission: 'agreements.read' },
     { to: `${base}/deadlines`, label: 'Deadlines', icon: 'clock', permission: 'documents.read' },
   ]
   const admin: NavItem[] = [
