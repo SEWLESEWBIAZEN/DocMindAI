@@ -81,6 +81,10 @@ class StreamOptions:
     cancel_poll_seconds: float = 0.5
     touch_seconds: float = 30.0
     partial_save_chars: int = 240
+    # Max silence from the model (no delta/completion) before we fail the answer.
+    # Keep-alive heartbeats alone must not keep "writing…" forever.
+    idle_timeout_seconds: float = 90.0
+    partial_save_timeout_seconds: float = 5.0
 
 
 @dataclass(frozen=True, slots=True)
@@ -187,7 +191,7 @@ class ReplyJob:
         finished = False
         loop = asyncio.get_running_loop()
         opts = self._options
-        last_event = last_poll = last_touch = loop.time()
+        last_event = last_poll = last_touch = last_progress = loop.time()
         try:
             await self._publish(self._started)
             while True:
@@ -211,21 +215,34 @@ class ReplyJob:
                     await self._finalizer.touch(message_id)
                     text = "".join(partial)
                     if len(text) > saved_len:
-                        await self._finalizer.save_partial(message_id, text)
-                        saved_len = len(text)
+                        saved_len = await self._save_partial(message_id, text, saved_len)
                 if item is None:
+                    if now - last_progress >= opts.idle_timeout_seconds:
+                        finished = True
+                        message = await self._stop(
+                            message_id, partial, "failed", "llm_idle_timeout"
+                        )
+                        await self._publish(
+                            ReplyFailed(
+                                message,
+                                "llm_idle_timeout",
+                                "The answer stopped arriving. Please try again.",
+                            )
+                        )
+                        return
                     if now - last_event >= opts.heartbeat_seconds:
                         last_event = now
                         await self._publish(ReplyHeartbeat())
                     continue
                 last_event = now
                 if isinstance(item, AnswerDelta):
+                    last_progress = now
                     partial.append(item.text)
+                    # Publish first so a slow/hung DB write cannot freeze the caret.
+                    await self._publish(ReplyDelta(item.text))
                     text = "".join(partial)
                     if len(text) - saved_len >= opts.partial_save_chars:
-                        await self._finalizer.save_partial(message_id, text)
-                        saved_len = len(text)
-                    await self._publish(ReplyDelta(item.text))
+                        saved_len = await self._save_partial(message_id, text, saved_len)
                 elif isinstance(item, AnswerCompleted):
                     finished = True
                     with anyio.CancelScope(shield=True):
@@ -277,6 +294,21 @@ class ReplyJob:
                     self._queues.clear()
                 for q in queues:
                     await q.put(None)
+
+    async def _save_partial(self, message_id: uuid.UUID, text: str, saved_len: int) -> int:
+        """Best-effort batch persist. Never blocks the live stream for long."""
+        try:
+            await asyncio.wait_for(
+                self._finalizer.save_partial(message_id, text),
+                timeout=self._options.partial_save_timeout_seconds,
+            )
+            return len(text)
+        except TimeoutError:
+            logger.warning("partial save timed out for message %s", message_id)
+            return saved_len
+        except Exception:
+            logger.exception("partial save failed for message %s", message_id)
+            return saved_len
 
     async def _stop(
         self, message_id: uuid.UUID, partial: list[str], status: str, code: str

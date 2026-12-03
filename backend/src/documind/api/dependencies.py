@@ -660,6 +660,7 @@ def get_conversation_service(
             heartbeat_seconds=s.chat_stream_heartbeat_seconds,
             cancel_poll_seconds=s.chat_cancel_poll_seconds,
             touch_seconds=max(5.0, s.chat_stream_stale_seconds / 6),
+            idle_timeout_seconds=s.chat_stream_idle_seconds,
         ),
     )
     return ConversationService(

@@ -92,7 +92,12 @@ does **not** stop the model. Only:
 ends the job early. The job also:
 
 - touches the message's `updated_at` as a liveness heartbeat;
-- writes partial text to the database in batches so a refresh can catch up;
+- writes partial text to the database in batches so a refresh can catch up
+  (deltas are published to subscribers *before* the batch write, so a slow
+  DB cannot freeze the caret);
+- fails the answer with `llm_idle_timeout` if the model produces no progress
+  for `CHAT_STREAM_IDLE_SECONDS` (default 90 s) — SSE keep-alives alone must
+  not leave the UI stuck on "writing…";
 - finalizes with shielded writes as `completed`, `cancelled`
   (`cancelled_by_user`), or `failed`.
 

@@ -399,6 +399,7 @@ Path-style endpoints such as Azurite and Azure Stack may carry exactly `/ACCOUNT
 | `CONVERSATION_HISTORY_MAX_TOKENS`  | `2000`  | Token budget for those turns (most recent kept first).         |
 | `CONVERSATION_CONDENSE_FOLLOWUPS`  | `true`  | Rewrite follow-up questions into standalone search queries with the LLM (falls back to "previous question + this one"). |
 | `CHAT_STREAM_HEARTBEAT_SECONDS`    | `15`    | SSE keep-alive comment interval while the model is silent.     |
+| `CHAT_STREAM_IDLE_SECONDS`         | `90`    | No model progress for this long fails the answer (`llm_idle_timeout`) so "writing…" cannot hang forever on keep-alives alone. |
 | `CHAT_STREAM_STALE_SECONDS`        | `300`   | An answer still streaming without a heartbeat for this long is marked failed. |
 | `CHAT_CANCEL_POLL_SECONDS`         | `0.5`   | How often a stream checks for a cancel request.                 |
 

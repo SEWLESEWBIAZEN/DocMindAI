@@ -195,6 +195,9 @@ class Settings(BaseSettings):
     conversation_condense_followups: bool = True
     # SSE keep-alive comment interval while the model is thinking.
     chat_stream_heartbeat_seconds: float = Field(default=15.0, gt=0, le=120)
+    # No model progress (delta/completion) for this long → fail the answer.
+    # Keep-alives alone must not leave the UI stuck on "writing…".
+    chat_stream_idle_seconds: float = Field(default=90.0, gt=10, le=600)
     # An answer still "streaming" after this long is marked failed (crash recovery).
     chat_stream_stale_seconds: int = Field(default=300, ge=30)
     # How often a running stream checks for a cancel request.
