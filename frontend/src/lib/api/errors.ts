@@ -72,7 +72,12 @@ export function toApiError(error: unknown): ApiError {
 
 /** Human-readable message for any thrown value. */
 export function errorMessage(error: unknown): string {
-  return toApiError(error).message
+  const api = toApiError(error)
+  // Match ErrorState: surface the request id on server failures so support can correlate.
+  if (api.requestId && api.status !== null && api.status >= 500) {
+    return `${api.message} (Reference: ${api.requestId})`
+  }
+  return api.message
 }
 
 export function isStatus(error: unknown, status: number): boolean {

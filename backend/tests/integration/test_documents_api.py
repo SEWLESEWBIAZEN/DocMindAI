@@ -584,15 +584,13 @@ def test_collections(api: Api) -> None:
     )
 
 
-def test_list_collections_without_kind_column(api: Api) -> None:
-    """Sign M1 added document_collections.kind; listing must not 500 if that
-    migration is not applied yet (GET /collections selects only API fields)."""
+def test_collections_without_kind_column(api: Api) -> None:
+    """Sign M1 added document_collections.kind; Collections CRUD must not 500 if
+    that migration is not applied yet (reads omit kind; create INSERT omits kind)."""
     ada = api.signup("ada@example.com")
     ws = ws_of(api, ada)
     base = f"/api/v1/workspaces/{ws}"
-    created = api.client.post(f"{base}/collections", json={"name": "Pre-Sign"}, headers=ada)
-    assert created.status_code == 201, created.text
-    cid = created.json()["id"]
+    doc = upload(api, ws, ada, pdf("p"), "a.pdf").json()
 
     async def alter_kind(*, drop: bool) -> None:
         engine = create_async_engine(api.settings.database_url.get_secret_value())
@@ -614,14 +612,42 @@ def test_list_collections_without_kind_column(api: Api) -> None:
 
     try:
         asyncio.run(alter_kind(drop=True))
+
+        created = api.client.post(f"{base}/collections", json={"name": "Pre-Sign"}, headers=ada)
+        assert created.status_code == 201, created.text
+        cid = created.json()["id"]
+        assert created.json()["name"] == "Pre-Sign"
+
         listed = api.client.get(f"{base}/collections", headers=ada)
         assert listed.status_code == 200, listed.text
         body = listed.json()
         assert body[0]["id"] == cid
         assert body[0]["name"] == "Pre-Sign"
+
         detail = api.client.get(f"{base}/collections/{cid}", headers=ada)
         assert detail.status_code == 200, detail.text
         assert detail.json()["document_count"] == 0
+
+        renamed = api.client.patch(
+            f"{base}/collections/{cid}",
+            json={"name": "Pre-Sign-2", "description": "Still works"},
+            headers=ada,
+        )
+        assert renamed.status_code == 200, renamed.text
+        assert renamed.json()["name"] == "Pre-Sign-2"
+        assert renamed.json()["description"] == "Still works"
+
+        added = api.client.put(f"{base}/collections/{cid}/documents/{doc['id']}", headers=ada)
+        assert added.status_code == 204
+        after_add = api.client.get(f"{base}/collections/{cid}", headers=ada)
+        assert after_add.json()["document_count"] == 1
+        removed = api.client.delete(f"{base}/collections/{cid}/documents/{doc['id']}", headers=ada)
+        assert removed.status_code == 204
+        after_remove = api.client.get(f"{base}/collections/{cid}", headers=ada)
+        assert after_remove.json()["document_count"] == 0
+
+        assert api.client.delete(f"{base}/collections/{cid}", headers=ada).status_code == 204
+        assert api.client.get(f"{base}/collections", headers=ada).json() == []
     finally:
         asyncio.run(alter_kind(drop=False))
 

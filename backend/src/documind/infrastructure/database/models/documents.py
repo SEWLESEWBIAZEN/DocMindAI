@@ -144,8 +144,10 @@ class DocumentCollection(Base):
     #: Restricted (ADR 0036): only its members, and admins, see it and its documents.
     restricted: Mapped[bool] = mapped_column(default=False, server_default=text("false"))
     #: ``standard``, or ``agreement`` for the restricted collection DocuMind Sign creates
-    #: for one agreement's participants (design §15 C4).
-    kind: Mapped[str] = mapped_column(String(16), default="standard", server_default="standard")
+    #: for one agreement's participants (design §15 C4). Server default only — no Python
+    #: default — so ordinary Collections INSERT/SELECT omit ``kind`` until Sign sets it
+    #: (and until migration 0024 / dataplane dp0006 is applied).
+    kind: Mapped[str] = mapped_column(String(16), server_default="standard", deferred=True)
     created_by_user_id: Mapped[uuid.UUID | None] = mapped_column(
         ForeignKey("users.id", ondelete="SET NULL")
     )

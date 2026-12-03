@@ -1,7 +1,7 @@
 import { AxiosError, AxiosHeaders } from 'axios'
 import { describe, expect, it } from 'vitest'
 
-import { ApiError, toApiError } from './errors'
+import { ApiError, errorMessage, toApiError } from './errors'
 
 function axiosError(status: number, data: unknown, requestId?: string): AxiosError {
   const headers = new AxiosHeaders(requestId ? { 'x-request-id': requestId } : {})
@@ -21,6 +21,7 @@ describe('toApiError', () => {
     expect(error.message).toBe('Internal server error')
     expect(error.status).toBe(500)
     expect(error.requestId).toBe('abc123')
+    expect(errorMessage(error)).toBe('Internal server error (Reference: abc123)')
   })
 
   it('summarises validation errors and keeps field messages', () => {

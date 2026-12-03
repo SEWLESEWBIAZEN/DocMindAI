@@ -173,24 +173,35 @@ class CollectionService:
             raise ConflictError(
                 "A collection with that name already exists.", code="duplicate_collection"
             )
-        collection = DocumentCollection(
-            id=uuid.uuid4(),
-            workspace_id=ctx.workspace_id,
-            name=name,
-            description=_clean_description(description),
-            created_by_user_id=ctx.user_id,
+        collection_id = uuid.uuid4()
+        # Core INSERT omits Sign ``kind`` so create works before migration 0024/dp0006.
+        try:
+            await self._collections.add_standard(
+                id=collection_id,
+                workspace_id=ctx.workspace_id,
+                name=name,
+                description=_clean_description(description),
+                created_by_user_id=ctx.user_id,
+            )
+            self._audit.record(
+                "collection.created",
+                actor_user_id=ctx.user_id,
+                workspace_id=ctx.workspace_id,
+                target_type="collection",
+                target_id=collection_id,
+                details={"name": name},
+            )
+            await self._session.commit()
+        except IntegrityError as exc:
+            await self._session.rollback()
+            raise ConflictError(
+                "A collection with that name already exists.", code="duplicate_collection"
+            ) from exc
+        collection = await self._collections.get(
+            ctx.workspace_id, collection_id, viewer=viewer_of(ctx)
         )
-        self._collections.add(collection)
-        self._audit.record(
-            "collection.created",
-            actor_user_id=ctx.user_id,
-            workspace_id=ctx.workspace_id,
-            target_type="collection",
-            target_id=collection.id,
-            details={"name": name},
-        )
-        await self._commit_unique()
-        await self._session.refresh(collection, attribute_names=list(_COLLECTION_REFRESH))
+        if collection is None:
+            raise NotFoundError("Collection not found.")
         return await self._info(ctx, collection, 0)
 
     async def list(self, ctx: WorkspaceContext) -> list[CollectionInfo]:

@@ -8,7 +8,7 @@ from dataclasses import dataclass
 from typing import Literal
 
 from sqlalchemy import Select, delete, func, or_, select
-from sqlalchemy.dialects.postgresql import insert
+from sqlalchemy.dialects.postgresql import Insert, insert
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import load_only
 
@@ -190,12 +190,51 @@ class DocumentRepository:
         await self._s.delete(document)
 
 
+def standard_collection_insert(
+    *,
+    id: uuid.UUID,
+    workspace_id: uuid.UUID,
+    name: str,
+    description: str | None,
+    created_by_user_id: uuid.UUID | None,
+) -> Insert:
+    """INSERT for the Collections API — never writes Sign ``kind``.
+
+    When ``document_collections.kind`` is missing (migration 0024 / dp0006 not
+    applied), including that column would 500; when present, the server default
+    ``standard`` applies.
+    """
+    return insert(DocumentCollection).values(
+        id=id,
+        workspace_id=workspace_id,
+        name=name,
+        description=description,
+        created_by_user_id=created_by_user_id,
+    )
+
+
 class CollectionRepository:
     def __init__(self, session: AsyncSession) -> None:
         self._s = session
 
-    def add(self, collection: DocumentCollection) -> None:
-        self._s.add(collection)
+    async def add_standard(
+        self,
+        *,
+        id: uuid.UUID,
+        workspace_id: uuid.UUID,
+        name: str,
+        description: str | None,
+        created_by_user_id: uuid.UUID | None,
+    ) -> None:
+        await self._s.execute(
+            standard_collection_insert(
+                id=id,
+                workspace_id=workspace_id,
+                name=name,
+                description=description,
+                created_by_user_id=created_by_user_id,
+            )
+        )
 
     async def get(
         self, workspace_id: uuid.UUID, collection_id: uuid.UUID, *, viewer: uuid.UUID | None = None
