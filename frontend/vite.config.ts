@@ -12,7 +12,13 @@ export default defineConfig({
     port: 5173,
     strictPort: true,
     proxy: {
-      '/api': { target: apiProxyTarget, changeOrigin: true },
+      // SSE Ask streams must not be buffered or given a short proxy timeout.
+      '/api': {
+        target: apiProxyTarget,
+        changeOrigin: true,
+        timeout: 0,
+        proxyTimeout: 0,
+      },
     },
   },
   preview: { port: 4173, strictPort: true },

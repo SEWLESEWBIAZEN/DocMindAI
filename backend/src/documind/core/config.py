@@ -143,7 +143,8 @@ class Settings(BaseSettings):
     llm_model: str = Field(default="gpt-5.4-mini", min_length=1, max_length=100)
     # None = provider default. Reasoning models reject custom temperatures.
     llm_temperature: float | None = Field(default=None, ge=0, le=2)
-    llm_max_output_tokens: int = Field(default=1200, ge=64, le=32_000)
+    # Cited answers often need more than a short paragraph; 1200 cut mid-sentence.
+    llm_max_output_tokens: int = Field(default=2500, ge=64, le=32_000)
     llm_timeout_seconds: float = Field(default=60.0, gt=0)
     llm_max_retries: int = Field(default=2, ge=0, le=10)
 

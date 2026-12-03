@@ -261,7 +261,8 @@ async def test_partial_text_is_saved_in_batches() -> None:
         )
     )
     assert [e.text for e in events if isinstance(e, ReplyDelta)] == ["aaaa", "bbbb", "cccc"]
-    assert fin.partials == ["aaaabbbb"]
+    # Mid-stream batch, then a full flush right before complete().
+    assert fin.partials == ["aaaabbbb", "aaaabbbbcccc"]
     assert isinstance(events[-1], ReplyCompleted)
 
 
@@ -297,6 +298,27 @@ async def test_idle_timeout_fails_when_model_stalls() -> None:
     assert failed.code == "llm_idle_timeout"
     assert fin.stopped == [("Partial ", "failed", "llm_idle_timeout")]
     assert sum(isinstance(e, ReplyHeartbeat) for e in events) >= 1
+
+
+async def test_finalize_timeout_keeps_partial_and_ends_stream() -> None:
+    class SlowComplete(FakeFinalizer):
+        async def complete(self, message_id: uuid.UUID, result: RagAnswer) -> MessageInfo | None:
+            await asyncio.sleep(30)
+            return await super().complete(message_id, result)
+
+    fin = SlowComplete()
+    events = await events_of(
+        runner(
+            ScriptedOrchestrator([AnswerDelta("Almost "), AnswerCompleted(RESULT)]),
+            fin,
+            finalize_timeout_seconds=0.05,
+        ).run(cast(Any, None), STARTED)
+    )
+    failed = events[-1]
+    assert isinstance(failed, ReplyFailed)
+    assert failed.code == "finalize_timeout"
+    assert fin.completed == []
+    assert fin.stopped[-1][1:] == ("failed", "finalize_timeout")
 
 
 async def test_deltas_flow_even_when_partial_save_hangs() -> None:

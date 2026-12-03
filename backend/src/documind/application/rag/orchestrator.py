@@ -355,6 +355,10 @@ class RAGOrchestrator:
         insufficient-context sentinel, so the sentinel itself is never shown.
         Model failures raise ``ServiceUnavailableError`` from the iterator.
 
+        If the model hits the output-token limit mid-answer (``finish_reason=length``),
+        we request one continuation so answers are less likely to stop mid-sentence.
+        """
+
         If web search is allowed and the documents are insufficient, the first
         attempt is held (not shown). As soon as the insufficient-context sentinel
         is confirmed, generation stops and we retry once from the web — we do not
@@ -400,6 +404,7 @@ class RAGOrchestrator:
         insufficient_prefix = False
         usage: LLMUsage | None = None
         model = self._llm.model
+        finish_reason: str | None = None
         try:
             async for event in self._llm.stream(
                 self._messages(prep),
@@ -408,6 +413,7 @@ class RAGOrchestrator:
             ):
                 if not isinstance(event, LLMDelta):
                     usage, model = event.usage, event.model
+                    finish_reason = event.finish_reason
                     continue
                 raw.append(event.text)
                 if decided:
@@ -432,6 +438,45 @@ class RAGOrchestrator:
                 if visible and not (hold_insufficient and insufficient_prefix):
                     emitted = True
                     yield AnswerDelta(visible)
+            # One continuation when the first pass ran out of output tokens.
+            text_so_far = _without_sentinel("".join(raw))
+            if (
+                finish_reason == "length"
+                and decided
+                and text_so_far
+                and not text_so_far.lstrip().startswith(INSUFFICIENT_CONTEXT_SENTINEL)
+            ):
+                cont_messages = [
+                    *self._messages(prep),
+                    ChatMessage(role="assistant", content=text_so_far),
+                    ChatMessage(
+                        role="user",
+                        content=(
+                            "Continue the answer exactly where you left off. "
+                            "Do not repeat earlier text. Keep the same citation style."
+                        ),
+                    ),
+                ]
+                async for event in self._llm.stream(
+                    cont_messages,
+                    max_output_tokens=self._options.max_output_tokens,
+                    temperature=self._options.temperature,
+                ):
+                    if not isinstance(event, LLMDelta):
+                        if usage is None:
+                            usage = event.usage
+                        else:
+                            usage = LLMUsage(
+                                input_tokens=usage.input_tokens + event.usage.input_tokens,
+                                output_tokens=usage.output_tokens + event.usage.output_tokens,
+                            )
+                        model = event.model or model
+                        continue
+                    if not event.text:
+                        continue
+                    raw.append(event.text)
+                    emitted = True
+                    yield AnswerDelta(event.text)
         except ProcessingError as exc:
             raise _llm_unavailable(exc) from exc
         text = "".join(raw)
