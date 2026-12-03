@@ -125,6 +125,16 @@ function Shell() {
     return () => root.classList.remove('chat-locked')
   }, [isChat])
 
+  // Escape closes the mobile drawer (scrim / X already do).
+  useEffect(() => {
+    if (!navOpen) return
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setNavOpen(false)
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [navOpen])
+
   // Move focus to the page on navigation so screen readers announce the new view.
   const firstRender = useRef(true)
   useEffect(() => {
@@ -147,9 +157,16 @@ function Shell() {
         Skip to content
       </a>
       <Sidebar onClose={() => setNavOpen(false)} collapsed={collapsed} onToggleCollapsed={toggleCollapsed} />
-      {navOpen && <div className="shell__scrim" onClick={() => setNavOpen(false)} aria-hidden="true" />}
+      {navOpen && (
+        <button
+          type="button"
+          className="shell__scrim"
+          aria-label="Close navigation"
+          onClick={() => setNavOpen(false)}
+        />
+      )}
       <div className="shell__body">
-        <Topbar onOpenNav={() => setNavOpen(true)} navOpen={navOpen} />
+        <Topbar onToggleNav={() => setNavOpen((open) => !open)} navOpen={navOpen} />
         <main id="main" className={`shell__main${isChat ? ' shell__main--chat' : ''}`} ref={main}>
           <ErrorBoundary resetKey={location.pathname}>
             <MfaGate>
@@ -331,7 +348,7 @@ function WorkspaceSwitcher() {
   )
 }
 
-function Topbar({ onOpenNav, navOpen }: { onOpenNav: () => void; navOpen: boolean }) {
+function Topbar({ onToggleNav, navOpen }: { onToggleNav: () => void; navOpen: boolean }) {
   const { base, can } = useWorkspace()
   const navigate = useNavigate()
   const location = useLocation()
@@ -358,9 +375,10 @@ function Topbar({ onOpenNav, navOpen }: { onOpenNav: () => void; navOpen: boolea
         className="topbar__menu"
         variant="ghost"
         icon="menu"
-        label="Open navigation"
+        label={navOpen ? 'Close navigation' : 'Open navigation'}
         aria-expanded={navOpen}
-        onClick={onOpenNav}
+        aria-controls="sidebar"
+        onClick={onToggleNav}
       />
       {can('documents.read') && (
         <form role="search" className="topbar__search" onSubmit={onSearch}>

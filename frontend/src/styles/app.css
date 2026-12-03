@@ -1216,7 +1216,12 @@ kbd {
 }
 
 .shell__scrim {
+  /* Mobile only: shown as a full-screen dismiss control when the drawer is open. */
   display: none;
+  appearance: none;
+  border: 0;
+  margin: 0;
+  padding: 0;
 }
 
 @media (max-width: 900px) {
@@ -1224,17 +1229,29 @@ kbd {
     grid-template-columns: minmax(0, 1fr);
   }
 
-  .sidebar {
+  /*
+    Drawer must stay `position: fixed` even on Ask. `.shell--chat > .sidebar`
+    sets `position: relative` for the desktop chat grid; that rule is more
+    specific than `.sidebar` alone, so without this override the mobile drawer
+    stayed in-flow, ate the only grid track under `overflow: hidden`, and left
+    the page looking frozen / untappable behind a half-open nav.
+  */
+  .sidebar,
+  .shell--chat > .sidebar {
     position: fixed;
     inset: 0 auto 0 0;
     z-index: 50;
     width: min(300px, 86vw);
+    height: 100vh;
+    height: 100dvh;
     transform: translateX(-102%);
     transition: transform 220ms var(--ease-out);
     box-shadow: var(--shadow-lg);
+    overflow: hidden;
   }
 
-  .shell--nav-open .sidebar {
+  .shell--nav-open .sidebar,
+  .shell--nav-open.shell--chat > .sidebar {
     transform: none;
   }
 
@@ -1244,6 +1261,8 @@ kbd {
     inset: 0;
     z-index: 45;
     background: rgb(8 10 14 / 0.45);
+    pointer-events: auto;
+    cursor: pointer;
   }
 
   .sidebar__close,

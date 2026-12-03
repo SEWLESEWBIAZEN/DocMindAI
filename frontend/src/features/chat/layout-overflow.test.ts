@@ -31,6 +31,14 @@ describe('chat overflow chain', () => {
     expect(appCss).toMatch(/\.shell__main--chat\s*\{[^}]*overflow:\s*hidden/s)
   })
 
+  it('keeps the mobile Ask drawer fixed despite .shell--chat > .sidebar', () => {
+    // Specifiers that must appear together inside the small-screen block so the
+    // desktop `position: relative` rule cannot win and trap the layout.
+    expect(appCss).toMatch(
+      /@media\s*\(max-width:\s*900px\)\s*\{[\s\S]*?\.shell--chat\s*>\s*\.sidebar\s*\{[^}]*position:\s*fixed/s,
+    )
+  })
+
   it('marks the document element when mounting a chat-locked shell fixture', () => {
     document.documentElement.classList.add('chat-locked')
     document.body.innerHTML = `
