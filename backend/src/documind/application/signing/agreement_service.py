@@ -90,6 +90,7 @@ from documind.infrastructure.database.repositories.visibility import (
 )
 from documind.infrastructure.signing import fonts
 from documind.infrastructure.signing.snapshot import SnapshotPage, build_snapshot
+from documind.infrastructure.signing.stamp import font_size_for
 
 NOT_FOUND = "Agreement not found."
 TABS = (
@@ -792,7 +793,7 @@ class AgreementService:
                 select(AgreementEventRow.id).where(
                     AgreementEventRow.agreement_id == a.id,
                     AgreementEventRow.workspace_id == a.workspace_id,
-                    AgreementEventRow.type == "sent",
+                    AgreementEventRow.type == "agreement.sent",
                     AgreementEventRow.details["idempotency_key"].astext == key,
                 )
             )
@@ -834,7 +835,7 @@ class AgreementService:
                 User.email_verified_at.is_not(None),
             )
         )
-        return dict(rows.tuples())
+        return {row.email: row.id for row in rows}
 
     async def send(
         self, ctx: WorkspaceContext, agreement_id: uuid.UUID, *, idempotency_key: str | None
@@ -859,6 +860,19 @@ class AgreementService:
                 "Every signer needs a signature field: " + ", ".join(missing) + ".",
                 code="signature_field_missing",
             )
+        # Names and dates are filled in when each recipient finishes: they must fit now.
+        names = {r.id: r.name for r in recipients}
+        for f in fields:
+            sample = {
+                FieldType.FULL_NAME.value: names.get(f.recipient_id, ""),
+                FieldType.DATE_SIGNED.value: "2026-12-31",
+            }.get(f.type)
+            if sample and font_size_for(sample, f.width, f.height) is None:
+                raise ValidationFailedError(
+                    f"The {f.type.replace('_', ' ')} field on page {f.page_index + 1} is too "
+                    "small for its text. Make it wider.",
+                    code="field_too_small",
+                )
         if len(recipients) > self._recipient_limit():
             raise QuotaExceededError(
                 f"This plan allows up to {self._recipient_limit()} recipients per agreement.",
@@ -885,7 +899,7 @@ class AgreementService:
         await evidence.append(
             self._s,
             a,
-            "sent",
+            "agreement.sent",
             self._actor(ctx),
             {
                 "idempotency_key": idempotency_key,
@@ -1077,7 +1091,9 @@ class AgreementService:
         await self._dispatch.finalize(a.id, a.workspace_id)
         return await self.detail(ctx, agreement_id)
 
-    async def signing_session(self, ctx: WorkspaceContext, agreement_id: uuid.UUID) -> str:
+    async def signing_session(
+        self, ctx: WorkspaceContext, agreement_id: uuid.UUID
+    ) -> tuple[str, datetime]:
         """C3: a portal session for a recipient who is signed in to DocuMind."""
         a = await self._get(ctx, agreement_id)
         recipient = (
@@ -1095,17 +1111,18 @@ class AgreementService:
             raise ConflictError("This agreement can't be signed now.", code="not_in_progress")
         if ctx.mfa_required:
             ensure_recent_mfa(ctx, utcnow(), self._settings.mfa_step_up_ttl_seconds)
+        expires = utcnow() + timedelta(minutes=self._settings.signing_session_minutes)
         raw = await mint_token(
             self._c,
             kind="session",
             workspace_id=a.workspace_id,
             agreement_id=a.id,
             recipient_id=recipient.id,
-            expires_at=utcnow() + timedelta(minutes=self._settings.signing_session_minutes),
+            expires_at=expires,
             via="documind_session",
         )
         await self._c.commit()
-        return raw
+        return raw, expires
 
 
 def recipient_progress(recipients: Sequence[AgreementRecipient]) -> tuple[int, int]:

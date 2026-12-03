@@ -805,6 +805,160 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/sign/agreement": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Agreement */
+        get: operations["get_agreement_api_v1_sign_agreement_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/sign/agreement/document": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The document to sign (PDF) */
+        get: operations["get_document_api_v1_sign_agreement_document_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/sign/complete": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Complete */
+        post: operations["complete_api_v1_sign_complete_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/sign/consent": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Consent */
+        post: operations["consent_api_v1_sign_consent_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/sign/decline": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Decline */
+        post: operations["decline_api_v1_sign_decline_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/sign/download": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** A short-lived link to the signed PDF or its certificate */
+        get: operations["download_api_v1_sign_download_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/sign/fields/{field_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Set Field */
+        put: operations["set_field_api_v1_sign_fields__field_id__put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/sign/session": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Exchange an emailed signing link for a portal session */
+        post: operations["start_session_api_v1_sign_session_post"];
+        /** Leave the portal (forget the session cookie) */
+        delete: operations["end_session_api_v1_sign_session_delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/sign/signature": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Add a drawn or typed signature to a signature or initials field */
+        post: operations["add_signature_api_v1_sign_signature_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/worker/v1/heartbeat": {
         parameters: {
             query?: never;
@@ -859,6 +1013,230 @@ export interface paths {
         head?: never;
         /** Rename Workspace */
         patch: operations["rename_workspace_api_v1_workspaces__workspace_id__patch"];
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspace_id}/agreements": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List agreements */
+        get: operations["list_agreements_api_v1_workspaces__workspace_id__agreements_get"];
+        put?: never;
+        /** Start a draft agreement from a PDF in the workspace */
+        post: operations["create_agreement_api_v1_workspaces__workspace_id__agreements_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspace_id}/agreements/{agreement_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Agreement */
+        get: operations["get_agreement_api_v1_workspaces__workspace_id__agreements__agreement_id__get"];
+        put?: never;
+        post?: never;
+        /** Delete a draft */
+        delete: operations["delete_agreement_api_v1_workspaces__workspace_id__agreements__agreement_id__delete"];
+        options?: never;
+        head?: never;
+        /** Edit a draft */
+        patch: operations["update_agreement_api_v1_workspaces__workspace_id__agreements__agreement_id__patch"];
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspace_id}/agreements/{agreement_id}/events": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The agreement's evidence trail (hash-chained) */
+        get: operations["list_events_api_v1_workspaces__workspace_id__agreements__agreement_id__events_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspace_id}/agreements/{agreement_id}/fields": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Replace a draft's fields */
+        put: operations["set_fields_api_v1_workspaces__workspace_id__agreements__agreement_id__fields_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspace_id}/agreements/{agreement_id}/files/{kind}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** A short-lived link to the signed PDF or its certificate */
+        get: operations["download_file_api_v1_workspaces__workspace_id__agreements__agreement_id__files__kind__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspace_id}/agreements/{agreement_id}/finalize": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Retry building the signed PDF after finalization failed */
+        post: operations["retry_finalize_api_v1_workspaces__workspace_id__agreements__agreement_id__finalize_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspace_id}/agreements/{agreement_id}/recipients": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Replace a draft's recipients */
+        put: operations["set_recipients_api_v1_workspaces__workspace_id__agreements__agreement_id__recipients_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspace_id}/agreements/{agreement_id}/recipients/{recipient_id}/resend": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Email a recipient their signing link again */
+        post: operations["resend_invitation_api_v1_workspaces__workspace_id__agreements__agreement_id__recipients__recipient_id__resend_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspace_id}/agreements/{agreement_id}/send": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Send the draft for signature */
+        post: operations["send_agreement_api_v1_workspaces__workspace_id__agreements__agreement_id__send_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspace_id}/agreements/{agreement_id}/signing-session": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Sign in the app: open a portal session for the signed-in recipient (C3) */
+        post: operations["start_signing_session_api_v1_workspaces__workspace_id__agreements__agreement_id__signing_session_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspace_id}/agreements/{agreement_id}/snapshot": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The PDF being signed (the snapshot taken when the draft was created) */
+        get: operations["get_snapshot_api_v1_workspaces__workspace_id__agreements__agreement_id__snapshot_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspace_id}/agreements/{agreement_id}/verify": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Recheck the stored files' fingerprints and the evidence hash chain */
+        post: operations["verify_agreement_api_v1_workspaces__workspace_id__agreements__agreement_id__verify_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspace_id}/agreements/{agreement_id}/void": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Cancel an agreement that is out for signature */
+        post: operations["void_agreement_api_v1_workspaces__workspace_id__agreements__agreement_id__void_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/api/v1/workspaces/{workspace_id}/ai-providers": {
@@ -2327,6 +2705,152 @@ export interface components {
              */
             workspace_id: string;
         };
+        /** AgreementDetailResponse */
+        AgreementDetailResponse: {
+            /** Can Edit */
+            can_edit: boolean;
+            /** Can View Events */
+            can_view_events: boolean;
+            /** Can Void */
+            can_void: boolean;
+            /** Completed At */
+            completed_at: string | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Created By User Id */
+            created_by_user_id: string | null;
+            /** Declined At */
+            declined_at: string | null;
+            /** Expires At */
+            expires_at: string | null;
+            /** Fields */
+            fields: components["schemas"]["FieldResponse"][];
+            /** Files */
+            files: components["schemas"]["FileResponse"][];
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Lock Version */
+            lock_version: number;
+            me: components["schemas"]["MyPartResponse"] | null;
+            /** Message */
+            message: string | null;
+            /** Pages */
+            pages: components["schemas"]["SnapshotPageResponse"][];
+            progress: components["schemas"]["ProgressResponse"];
+            /** Recipients */
+            recipients: components["schemas"]["RecipientResponse"][];
+            /** Routing */
+            routing: string;
+            /** Sent At */
+            sent_at: string | null;
+            /** Signed Document Id */
+            signed_document_id: string | null;
+            /** Source Document Id */
+            source_document_id: string | null;
+            /** Source Sha256 */
+            source_sha256: string | null;
+            /**
+             * Source Title
+             * @description Null when the caller can't see the source.
+             */
+            source_title: string | null;
+            /** Status */
+            status: string;
+            /** Title */
+            title: string;
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
+            /** Void Reason */
+            void_reason: string | null;
+            /** Voided At */
+            voided_at: string | null;
+        };
+        /** AgreementEventResponse */
+        AgreementEventResponse: {
+            /** Actor Type */
+            actor_type: string;
+            /** Actor User Id */
+            actor_user_id: string | null;
+            /** Details */
+            details: {
+                [key: string]: unknown;
+            };
+            /** Hash */
+            hash: string;
+            /** Ip Address */
+            ip_address: string | null;
+            /**
+             * Occurred At
+             * Format: date-time
+             */
+            occurred_at: string;
+            /** Prev Hash */
+            prev_hash: string | null;
+            /** Recipient Id */
+            recipient_id: string | null;
+            /** Seq */
+            seq: number;
+            /** Type */
+            type: string;
+            /** User Agent */
+            user_agent: string | null;
+        };
+        /** AgreementPageResponse */
+        AgreementPageResponse: {
+            /** Items */
+            items: components["schemas"]["AgreementSummaryResponse"][];
+            /** Limit */
+            limit: number;
+            /** Offset */
+            offset: number;
+            /** Total */
+            total: number;
+        };
+        /** AgreementSummaryResponse */
+        AgreementSummaryResponse: {
+            /** Completed At */
+            completed_at: string | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Created By User Id */
+            created_by_user_id: string | null;
+            /** Expires At */
+            expires_at: string | null;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            me: components["schemas"]["MyPartResponse"] | null;
+            progress: components["schemas"]["ProgressResponse"];
+            /** Recipients */
+            recipients: components["schemas"]["RecipientResponse"][];
+            /** Routing */
+            routing: string;
+            /** Sent At */
+            sent_at: string | null;
+            /** Status */
+            status: string;
+            /** Title */
+            title: string;
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
+        };
         /** AiUsageResponse */
         AiUsageResponse: {
             /** Answers Cancelled */
@@ -2555,6 +3079,26 @@ export interface components {
             /** Trial Ends At */
             trial_ends_at: string | null;
         };
+        /** Body_add_signature_api_v1_sign_signature_post */
+        Body_add_signature_api_v1_sign_signature_post: {
+            /**
+             * Field Id
+             * Format: uuid
+             */
+            field_id: string;
+            /**
+             * Image
+             * @description PNG or JPEG, up to 1 MB.
+             */
+            image?: string | null;
+            /**
+             * Method
+             * @enum {string}
+             */
+            method: "drawn" | "typed";
+            /** Text */
+            text?: string | null;
+        };
         /** Body_transcribe_api_v1_workspaces__workspace_id__voice_transcribe_post */
         Body_transcribe_api_v1_workspaces__workspace_id__voice_transcribe_post: {
             /**
@@ -2581,6 +3125,17 @@ export interface components {
         Body_upload_version_api_v1_workspaces__workspace_id__documents__document_id__versions_post: {
             /** File */
             file: string;
+        };
+        /** ChainCheckResponse */
+        ChainCheckResponse: {
+            /** Broken At Seq */
+            broken_at_seq: number | null;
+            /** Events */
+            events: number;
+            /** Head */
+            head: string | null;
+            /** Ok */
+            ok: boolean;
         };
         /** ChangeEmailRequest */
         ChangeEmailRequest: {
@@ -2906,6 +3461,33 @@ export interface components {
              */
             updated_at: string;
         };
+        /** CreateAgreementRequest */
+        CreateAgreementRequest: {
+            /**
+             * Confirm Invalidates Signatures
+             * @description The PDF already carries digital signatures, which sending for signature invalidates. Set to true to go ahead anyway.
+             * @default false
+             */
+            confirm_invalidates_signatures: boolean;
+            /**
+             * Document Id
+             * Format: uuid
+             * @description A PDF in this workspace; its current version.
+             */
+            document_id: string;
+            /** Expires At */
+            expires_at?: string | null;
+            /** Message */
+            message?: string | null;
+            /**
+             * Routing
+             * @default sequential
+             * @enum {string}
+             */
+            routing: "sequential" | "parallel" | "groups";
+            /** Title */
+            title: string;
+        };
         /** CreateCollectionRequest */
         CreateCollectionRequest: {
             /** Description */
@@ -3090,6 +3672,11 @@ export interface components {
             status?: ("open" | "done") | null;
             /** Title */
             title?: string | null;
+        };
+        /** DeclineRequest */
+        DeclineRequest: {
+            /** Reason */
+            reason: string;
         };
         /** DeleteAccountRequest */
         DeleteAccountRequest: {
@@ -3315,6 +3902,75 @@ export interface components {
             /** Storage Bytes */
             storage_bytes: number | null;
         };
+        /** FieldRequest */
+        FieldRequest: {
+            /** Height */
+            height: number;
+            /** Label */
+            label?: string | null;
+            /** Page Index */
+            page_index: number;
+            /**
+             * Recipient Id
+             * Format: uuid
+             */
+            recipient_id: string;
+            /**
+             * Required
+             * @default true
+             */
+            required: boolean;
+            /**
+             * Type
+             * @enum {string}
+             */
+            type: "signature" | "initials" | "full_name" | "date_signed" | "text" | "checkbox" | "company";
+            /** Width */
+            width: number;
+            /**
+             * X
+             * @description Left edge in PDF points from the page's left (as displayed).
+             */
+            x: number;
+            /**
+             * Y
+             * @description Top edge in PDF points from the page's top (as displayed).
+             */
+            y: number;
+        };
+        /** FieldResponse */
+        FieldResponse: {
+            /** Completed */
+            completed: boolean;
+            /** Height */
+            height: number;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Label */
+            label: string | null;
+            /** Page Index */
+            page_index: number;
+            /**
+             * Recipient Id
+             * Format: uuid
+             */
+            recipient_id: string;
+            /** Required */
+            required: boolean;
+            /** Type */
+            type: string;
+            /** Value */
+            value: string | null;
+            /** Width */
+            width: number;
+            /** X */
+            x: number;
+            /** Y */
+            y: number;
+        };
         /** FieldSpec */
         FieldSpec: {
             /** Description */
@@ -3329,6 +3985,44 @@ export interface components {
              * @enum {string}
              */
             type: "text" | "date" | "money" | "number";
+        };
+        /** FileCheckResponse */
+        FileCheckResponse: {
+            /**
+             * Actual Sha256
+             * @description Null when the stored file is missing.
+             */
+            actual_sha256: string | null;
+            /** Expected Sha256 */
+            expected_sha256: string;
+            /**
+             * File Id
+             * Format: uuid
+             */
+            file_id: string;
+            /** Kind */
+            kind: string;
+            /** Ok */
+            ok: boolean;
+        };
+        /** FileResponse */
+        FileResponse: {
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Kind */
+            kind: string;
+            /** Sha256 */
+            sha256: string;
+            /** Size Bytes */
+            size_bytes: number;
         };
         /** FolderResponse */
         FolderResponse: {
@@ -3885,6 +4579,21 @@ export interface components {
             /** Up */
             up: number;
         };
+        /**
+         * MyPartResponse
+         * @description The caller's own place in the agreement, when they are a recipient (C3).
+         */
+        MyPartResponse: {
+            /**
+             * Recipient Id
+             * Format: uuid
+             */
+            recipient_id: string;
+            /** Role */
+            role: string;
+            /** Status */
+            status: string;
+        };
         /** NewApiKeyResponse */
         NewApiKeyResponse: {
             /**
@@ -4090,6 +4799,113 @@ export interface components {
             /** Usage */
             usage: components["schemas"]["MeteredUsageResponse"][];
         };
+        /** PortalAgreementResponse */
+        PortalAgreementResponse: {
+            /** Can Download */
+            can_download: boolean;
+            /** Consent Required */
+            consent_required: boolean;
+            /** Consent Text */
+            consent_text: string;
+            /** Consent Version */
+            consent_version: string;
+            /** Expires At */
+            expires_at: string | null;
+            /** Fields */
+            fields: components["schemas"]["PortalFieldResponse"][];
+            /** Message */
+            message: string | null;
+            /** Pages */
+            pages: components["schemas"]["SnapshotPageResponse"][];
+            /** Participants */
+            participants: components["schemas"]["PortalParticipantResponse"][];
+            /** Recipient Email */
+            recipient_email: string;
+            /**
+             * Recipient Id
+             * Format: uuid
+             */
+            recipient_id: string;
+            /** Recipient Name */
+            recipient_name: string;
+            /** Recipient Status */
+            recipient_status: string;
+            /** Role */
+            role: string;
+            /** Sender Name */
+            sender_name: string;
+            /** Status */
+            status: string;
+            /** Title */
+            title: string;
+            /** Workspace Name */
+            workspace_name: string;
+            /** Your Turn */
+            your_turn: boolean;
+        };
+        /** PortalFieldResponse */
+        PortalFieldResponse: {
+            /** Completed */
+            completed: boolean;
+            /** Has Signature */
+            has_signature: boolean;
+            /** Height */
+            height: number;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Label */
+            label: string | null;
+            /** Max Length */
+            max_length: number | null;
+            /** Page Index */
+            page_index: number;
+            /** Required */
+            required: boolean;
+            /** Type */
+            type: string;
+            /** Value */
+            value: string | null;
+            /** Width */
+            width: number;
+            /** X */
+            x: number;
+            /** Y */
+            y: number;
+        };
+        /**
+         * PortalParticipantResponse
+         * @description Other recipients, as the signer sees them: names and progress only.
+         */
+        PortalParticipantResponse: {
+            /** Is You */
+            is_you: boolean;
+            /** Name */
+            name: string;
+            /** Order */
+            order: number;
+            /** Role */
+            role: string;
+            /** Status */
+            status: string;
+        };
+        /** PortalSignatureResponse */
+        PortalSignatureResponse: {
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /**
+             * Field Id
+             * Format: uuid
+             */
+            field_id: string;
+            /** Method */
+            method: string;
+        };
         /** ProcessingContract */
         ProcessingContract: {
             /** Embedding Dimensions */
@@ -4186,6 +5002,13 @@ export interface components {
         ProfileUpdateRequest: {
             /** Display Name */
             display_name: string;
+        };
+        /** ProgressResponse */
+        ProgressResponse: {
+            /** Done */
+            done: number;
+            /** Total */
+            total: number;
         };
         /** ProviderCatalogEntry */
         ProviderCatalogEntry: {
@@ -4296,6 +5119,57 @@ export interface components {
             metric: string;
             /** Used */
             used: number;
+        };
+        /** RecipientRequest */
+        RecipientRequest: {
+            /** Email */
+            email: string;
+            /** Name */
+            name: string;
+            /**
+             * Order
+             * @default 1
+             */
+            order: number;
+            /**
+             * Role
+             * @default signer
+             * @enum {string}
+             */
+            role: "signer" | "approver";
+        };
+        /** RecipientResponse */
+        RecipientResponse: {
+            /** Completed At */
+            completed_at: string | null;
+            /** Decline Reason */
+            decline_reason: string | null;
+            /** Declined At */
+            declined_at: string | null;
+            /** Email */
+            email: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Invited At */
+            invited_at: string | null;
+            /**
+             * Is Member
+             * @description Matched to a member of this workspace (C3).
+             */
+            is_member: boolean;
+            /** Name */
+            name: string;
+            /** Order */
+            order: number;
+            /** Role */
+            role: string;
+            /** Status */
+            status: string;
+            /** Viewed At */
+            viewed_at: string | null;
         };
         /** RecoveryCodesResponse */
         RecoveryCodesResponse: {
@@ -4634,6 +5508,28 @@ export interface components {
             /** Content */
             content: string;
         };
+        /** SetFieldValueRequest */
+        SetFieldValueRequest: {
+            /**
+             * Value
+             * @description Text, or a checkbox's state.
+             */
+            value?: string | boolean | null;
+        };
+        /** SetFieldsRequest */
+        SetFieldsRequest: {
+            /** Fields */
+            fields: components["schemas"]["FieldRequest"][];
+            /** Lock Version */
+            lock_version: number;
+        };
+        /** SetRecipientsRequest */
+        SetRecipientsRequest: {
+            /** Lock Version */
+            lock_version: number;
+            /** Recipients */
+            recipients: components["schemas"]["RecipientRequest"][];
+        };
         /** SharedFeedbackResponse */
         SharedFeedbackResponse: {
             /** Answer */
@@ -4668,6 +5564,26 @@ export interface components {
             /** Reasons */
             reasons: string[];
         };
+        /** SignDownloadResponse */
+        SignDownloadResponse: {
+            /** Expires In */
+            expires_in: number;
+            /** Url */
+            url: string;
+        };
+        /** SignSessionRequest */
+        SignSessionRequest: {
+            /** Token */
+            token: string;
+        };
+        /** SigningSessionResponse */
+        SigningSessionResponse: {
+            /**
+             * Expires At
+             * Format: date-time
+             */
+            expires_at: string;
+        };
         /** SlackStatus */
         SlackStatus: {
             /**
@@ -4686,6 +5602,17 @@ export interface components {
             linked: boolean;
             /** Team Name */
             team_name: string | null;
+        };
+        /** SnapshotPageResponse */
+        SnapshotPageResponse: {
+            /** Cropbox */
+            cropbox: number[];
+            /** Index */
+            index: number;
+            /** Mediabox */
+            mediabox: number[];
+            /** Rotate */
+            rotate: number;
         };
         /** SourcesRequest */
         SourcesRequest: {
@@ -4891,6 +5818,19 @@ export interface components {
             /** Text */
             text: string;
         };
+        /** UpdateAgreementRequest */
+        UpdateAgreementRequest: {
+            /** Expires At */
+            expires_at?: string | null;
+            /** Lock Version */
+            lock_version: number;
+            /** Message */
+            message?: string | null;
+            /** Routing */
+            routing?: ("sequential" | "parallel" | "groups") | null;
+            /** Title */
+            title?: string | null;
+        };
         /** UpdateCollectionRequest */
         UpdateCollectionRequest: {
             /** Description */
@@ -4987,6 +5927,14 @@ export interface components {
             /** Error Type */
             type: string;
         };
+        /** VerificationResponse */
+        VerificationResponse: {
+            chain: components["schemas"]["ChainCheckResponse"];
+            /** Files */
+            files: components["schemas"]["FileCheckResponse"][];
+            /** Ok */
+            ok: boolean;
+        };
         /** VersionResponse */
         VersionResponse: {
             /** Activated At */
@@ -5057,6 +6005,11 @@ export interface components {
             server_speech: boolean;
             /** Voices */
             voices: string[];
+        };
+        /** VoidRequest */
+        VoidRequest: {
+            /** Reason */
+            reason: string;
         };
         /** WarningResponse */
         WarningResponse: {
@@ -6692,6 +7645,311 @@ export interface operations {
             };
         };
     };
+    get_agreement_api_v1_sign_agreement_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PortalAgreementResponse"];
+                };
+            };
+        };
+    };
+    get_document_api_v1_sign_agreement_document_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/pdf": unknown;
+                };
+            };
+        };
+    };
+    complete_api_v1_sign_complete_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "Idempotency-Key"?: string | null;
+                "X-CSRF-Protection"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PortalAgreementResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    consent_api_v1_sign_consent_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-CSRF-Protection"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PortalAgreementResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    decline_api_v1_sign_decline_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-CSRF-Protection"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DeclineRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PortalAgreementResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    download_api_v1_sign_download_get: {
+        parameters: {
+            query?: {
+                kind?: "final" | "certificate";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SignDownloadResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    set_field_api_v1_sign_fields__field_id__put: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-CSRF-Protection"?: string | null;
+            };
+            path: {
+                field_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SetFieldValueRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PortalFieldResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    start_session_api_v1_sign_session_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-CSRF-Protection"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SignSessionRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SigningSessionResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    end_session_api_v1_sign_session_delete: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-CSRF-Protection"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    add_signature_api_v1_sign_signature_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-CSRF-Protection"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": components["schemas"]["Body_add_signature_api_v1_sign_signature_post"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PortalSignatureResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     heartbeat_api_v1_worker_v1_heartbeat_post: {
         parameters: {
             query?: never;
@@ -6829,6 +8087,544 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["WorkspaceResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_agreements_api_v1_workspaces__workspace_id__agreements_get: {
+        parameters: {
+            query?: {
+                tab?: "all" | "drafts" | "waiting_for_me" | "waiting_for_others" | "completed" | "declined" | "voided" | "expired";
+                q?: string | null;
+                sort?: "updated" | "created" | "title";
+                offset?: number;
+                limit?: number;
+            };
+            header?: never;
+            path: {
+                workspace_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AgreementPageResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    create_agreement_api_v1_workspaces__workspace_id__agreements_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspace_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateAgreementRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AgreementDetailResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_agreement_api_v1_workspaces__workspace_id__agreements__agreement_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                agreement_id: string;
+                workspace_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AgreementDetailResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_agreement_api_v1_workspaces__workspace_id__agreements__agreement_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                agreement_id: string;
+                workspace_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    update_agreement_api_v1_workspaces__workspace_id__agreements__agreement_id__patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                agreement_id: string;
+                workspace_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateAgreementRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AgreementDetailResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_events_api_v1_workspaces__workspace_id__agreements__agreement_id__events_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                agreement_id: string;
+                workspace_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AgreementEventResponse"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    set_fields_api_v1_workspaces__workspace_id__agreements__agreement_id__fields_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                agreement_id: string;
+                workspace_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SetFieldsRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AgreementDetailResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    download_file_api_v1_workspaces__workspace_id__agreements__agreement_id__files__kind__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                agreement_id: string;
+                kind: "final" | "certificate";
+                workspace_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SignDownloadResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    retry_finalize_api_v1_workspaces__workspace_id__agreements__agreement_id__finalize_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                agreement_id: string;
+                workspace_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AgreementDetailResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    set_recipients_api_v1_workspaces__workspace_id__agreements__agreement_id__recipients_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                agreement_id: string;
+                workspace_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SetRecipientsRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AgreementDetailResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    resend_invitation_api_v1_workspaces__workspace_id__agreements__agreement_id__recipients__recipient_id__resend_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                agreement_id: string;
+                recipient_id: string;
+                workspace_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    send_agreement_api_v1_workspaces__workspace_id__agreements__agreement_id__send_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "Idempotency-Key"?: string | null;
+            };
+            path: {
+                agreement_id: string;
+                workspace_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AgreementDetailResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    start_signing_session_api_v1_workspaces__workspace_id__agreements__agreement_id__signing_session_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                agreement_id: string;
+                workspace_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SigningSessionResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_snapshot_api_v1_workspaces__workspace_id__agreements__agreement_id__snapshot_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                agreement_id: string;
+                workspace_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/pdf": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    verify_agreement_api_v1_workspaces__workspace_id__agreements__agreement_id__verify_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                agreement_id: string;
+                workspace_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VerificationResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    void_agreement_api_v1_workspaces__workspace_id__agreements__agreement_id__void_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                agreement_id: string;
+                workspace_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["VoidRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AgreementDetailResponse"];
                 };
             };
             /** @description Validation Error */

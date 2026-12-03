@@ -272,3 +272,73 @@ async def slack_answer(job: dict[str, Any], c: Container | None = None) -> str:
                 answer=answer,
             ),
         )
+
+
+# --------------------------------------------------------------------------- DocuMind Sign
+
+
+def _signing_parts(c: Container) -> tuple[Any, Any]:
+    from documind.application.signing.common import NoDispatch
+
+    return c.signing_dispatch or NoDispatch(), c.infrastructure()
+
+
+async def signing_notify(workspace_id: uuid.UUID, c: Container | None = None) -> int:
+    from documind.application.signing.notifications import NotificationSender
+
+    c = c or container()
+    infra = await c.infrastructure().resolve(workspace_id)
+    sender = NotificationSender(
+        infra.data_plane.sessions, c.session_factory, c.email_sender, c.settings
+    )
+    return await sender.deliver(workspace_id)
+
+
+async def signing_finalize(
+    agreement_id: uuid.UUID, workspace_id: uuid.UUID, c: Container | None = None
+) -> str:
+    from documind.application.signing.finalizer import Finalizer
+
+    c = c or container()
+    dispatch, resolver = _signing_parts(c)
+    infra = await resolver.resolve(workspace_id)
+
+    async def process(job_id: uuid.UUID, ws: uuid.UUID) -> bool:
+        return bool(await c.job_dispatcher.dispatch(job_id, workspace_id=ws))
+
+    return await Finalizer(
+        infra.data_plane.sessions,
+        c.session_factory,
+        infra.storage,
+        c.settings,
+        dispatch_processing=process,
+        notify=dispatch.notify,
+    ).run(agreement_id, workspace_id)
+
+
+async def signing_sweep(c: Container | None = None) -> dict[str, int]:
+    """Due emails, stuck finalizations and expired agreements on every data plane."""
+    import logging
+
+    from documind.application.infrastructure.sweeps import _planes
+    from documind.application.signing.sweeps import sweep_plane
+
+    c = c or container()
+    dispatch, resolver = _signing_parts(c)
+    totals = {"emails": 0, "finalizations": 0, "expired": 0}
+    for plane in await _planes(resolver):
+        if plane.processing_mode == "customer":
+            continue  # Sign is unavailable there (ADR 0041)
+        try:
+            report = await sweep_plane(
+                plane.sessions, c.session_factory, c.email_sender, c.settings, dispatch.finalize
+            )
+        except Exception:
+            logging.getLogger(__name__).exception(
+                "signing sweep failed for a data plane", extra={"plane": plane.key}
+            )
+            continue
+        totals["emails"] += report.emails
+        totals["finalizations"] += report.finalizations
+        totals["expired"] += report.expired
+    return totals

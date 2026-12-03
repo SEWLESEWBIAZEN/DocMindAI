@@ -207,7 +207,10 @@ class NotificationSender:
             url = (
                 await self._link(agreement, recipient, COMPLETED)
                 if recipient
-                else f"{self._settings.public_app_url.rstrip('/')}/signatures/{agreement.id}"
+                else (
+                    f"{self._settings.public_app_url.rstrip('/')}"
+                    f"/w/{agreement.workspace_id}/signatures/{agreement.id}"
+                )
             )
             return emails.completed(to=row.to_email, name=name, title=agreement.title, url=url)
         if row.kind == DECLINED:

@@ -23,7 +23,7 @@ from collections.abc import Callable
 from dataclasses import dataclass, field
 from datetime import datetime
 
-from sqlalchemy import delete, select
+from sqlalchemy import delete, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from documind.application.billing.gateway import BillingGateway, BillingGatewayError
@@ -41,6 +41,7 @@ from documind.application.ports import (
     PasswordHasher,
     RateLimiter,
 )
+from documind.application.signing import emails as signing_emails
 from documind.core.config import Settings
 from documind.domain.errors import (
     AuthenticationError,
@@ -50,7 +51,11 @@ from documind.domain.errors import (
     ValidationFailedError,
 )
 from documind.domain.identity.policies import WorkspaceContext, ensure_recent_mfa
+from documind.domain.signing.states import SIGNABLE
 from documind.infrastructure.database.models import (
+    Agreement,
+    AgreementFile,
+    AgreementRecipient,
     BillingSubscription,
     CollectionMember,
     Conversation,
@@ -177,6 +182,32 @@ class WorkspaceDeleter:
                 code="billing_unavailable",
             ) from exc
 
+    async def cancellation_notices(self, workspace: Workspace) -> list[EmailMessage]:
+        """C1: agreements still out for signature die with the workspace. Everyone who was
+        asked to sign hears so directly, because the notification outbox is deleted too."""
+        reason = (
+            "The organization that sent it closed its DocuMind account."
+            if workspace.kind == "organization"
+            else "The sender closed their DocuMind account."
+        )
+        rows = await self._s.execute(
+            select(Agreement.title, AgreementRecipient.email, AgreementRecipient.name)
+            .join(
+                AgreementRecipient,
+                (AgreementRecipient.agreement_id == Agreement.id)
+                & (AgreementRecipient.workspace_id == Agreement.workspace_id),
+            )
+            .where(
+                Agreement.workspace_id == workspace.id,
+                Agreement.status.in_([status.value for status in SIGNABLE]),
+                AgreementRecipient.invited_at.is_not(None),
+            )
+        )
+        return [
+            signing_emails.voided(to=email, name=name, title=title, reason=reason)
+            for title, email, name in rows.all()
+        ]
+
     async def delete(
         self, workspace: Workspace, infra: ResolvedInfrastructure, *, actor_user_id: uuid.UUID
     ) -> tuple[ObjectStorageProvider, list[str]]:
@@ -190,13 +221,37 @@ class WorkspaceDeleter:
                 )
             ).scalars()
         )
+        # Signing files: snapshots, signature images, signed PDFs and certificates. No
+        # retention after deletion until a legal basis is configured (C1, ADR 0041).
+        agreement_keys = list(
+            (
+                await self._s.execute(
+                    select(AgreementFile.storage_key).where(
+                        AgreementFile.workspace_id == workspace.id
+                    )
+                )
+            ).scalars()
+        )
+        agreements = (
+            await self._s.execute(
+                select(func.count())
+                .select_from(Agreement)
+                .where(Agreement.workspace_id == workspace.id)
+            )
+        ).scalar_one()
+        keys += agreement_keys
         self._audit.record(
             "workspace.deleted",
             actor_user_id=actor_user_id,
             workspace_id=workspace.id,
             target_type="workspace",
             target_id=workspace.id,
-            details={"kind": workspace.kind, "name": workspace.name, "files": len(keys)},
+            details={
+                "kind": workspace.kind,
+                "name": workspace.name,
+                "files": len(keys),
+                "agreements": int(agreements),
+            },
         )
         if workspace.organization_id is not None:
             await self._s.execute(
@@ -300,6 +355,7 @@ class AccountDeletionService:
                 await _forget_in_data_plane(infra, w.id, locked.id)
         if personal is not None and personal_infra is not None:
             await self._deleter.stop_billing(personal.id)
+            purge.emails += await self._deleter.cancellation_notices(personal)
             purge.jobs.append(
                 await self._deleter.delete(personal, personal_infra, actor_user_id=locked.id)
             )
@@ -355,7 +411,7 @@ class AccountDeletionService:
             for m in members
         ]
         await self._deleter.stop_billing(workspace.id)
-        purge = Purge(emails=notices)
+        purge = Purge(emails=notices + await self._deleter.cancellation_notices(workspace))
         purge.jobs.append(await self._deleter.delete(workspace, infra, actor_user_id=actor.id))
         await self._s.commit()
         self._invalidate(workspace.id)

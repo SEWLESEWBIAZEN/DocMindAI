@@ -38,6 +38,8 @@ from documind.application.ports import EmailSender, ObjectStorageProvider, RateL
 from documind.core.config import Settings
 from documind.domain.errors import NotFoundError
 from documind.infrastructure.database.models import (
+    Agreement,
+    AgreementRecipient,
     Conversation,
     DataExport,
     Document,
@@ -67,6 +69,7 @@ account.json            Your profile, sign-in methods and workspaces.
 workspaces/<name>/
   conversations.json    Your conversations: questions, answers, sources and your ratings.
   documents.json        Documents you uploaded to this workspace.
+  agreements.json       Agreements you sent, or were asked to sign or approve.
   files/                Original files (your personal workspace only).
 
 Documents you uploaded to an organization belong to that organization; they are
@@ -299,6 +302,58 @@ async def _conversations(
     ]
 
 
+async def _agreements(
+    data: AsyncSession, workspace_id: uuid.UUID, user: User
+) -> list[dict[str, Any]]:
+    """Agreements this person sent, or was asked to sign (DocuMind Sign). Signed PDFs are
+    downloaded from the agreement in the app; the export lists them."""
+    sent = (
+        await data.execute(
+            select(Agreement)
+            .where(Agreement.workspace_id == workspace_id, Agreement.created_by_user_id == user.id)
+            .order_by(Agreement.created_at)
+        )
+    ).scalars()
+    out: list[dict[str, Any]] = [
+        {
+            "title": a.title,
+            "your_part": "sender",
+            "status": a.status,
+            "created_at": _iso(a.created_at),
+            "sent_at": _iso(a.sent_at),
+            "completed_at": _iso(a.completed_at),
+        }
+        for a in sent
+    ]
+    asked = await data.execute(
+        select(Agreement, AgreementRecipient)
+        .join(
+            AgreementRecipient,
+            (AgreementRecipient.agreement_id == Agreement.id)
+            & (AgreementRecipient.workspace_id == Agreement.workspace_id),
+        )
+        .where(
+            Agreement.workspace_id == workspace_id,
+            (AgreementRecipient.user_id == user.id) | (AgreementRecipient.email == user.email),
+            AgreementRecipient.invited_at.is_not(None),
+        )
+        .order_by(Agreement.created_at)
+    )
+    out += [
+        {
+            "title": a.title,
+            "your_part": r.role,
+            "status": a.status,
+            "your_status": r.status,
+            "invited_at": _iso(r.invited_at),
+            "completed_at": _iso(r.completed_at),
+            "declined_at": _iso(r.declined_at),
+        }
+        for a, r in asked.all()
+    ]
+    return out
+
+
 async def build_export(
     export_id: uuid.UUID,
     *,
@@ -416,6 +471,8 @@ async def _write(
                 archive.json(
                     f"{folder}/conversations.json", await _conversations(data, w.id, user.id)
                 )
+                if infra.config.processing.mode != "customer":  # Sign is unavailable there
+                    archive.json(f"{folder}/agreements.json", await _agreements(data, w.id, user))
                 docs = list(
                     (
                         await data.execute(

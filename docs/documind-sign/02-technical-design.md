@@ -425,8 +425,9 @@ signing evidence. The legal basis and retention are covered in 03 §4.
 ### 11.2 After completion
 
 - **Signed document:** the final PDF becomes a new document, "{title} (signed)". It is linked
-  through `agreements.signed_document_id`. Its version's `storage_key` is the agreement's final
-  file key, which isn't duplicated.
+  through `agreements.signed_document_id`. Its version has **its own copy** of the final PDF
+  (changed in M1, ADR 0041): deleting a document deletes its version files, which must never
+  remove the agreement's evidence.
 - **Placement:** per C4 (§15): the same restricted collections as the source, otherwise the
   agreement's restricted collection.
 - **Processing:** it goes through normal processing (indexing, deadline extraction), so
