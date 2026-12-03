@@ -745,15 +745,32 @@ kbd {
 .shell {
   display: grid;
   grid-template-columns: var(--sidebar-width) minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr);
   min-height: 100vh;
   min-height: 100dvh;
   transition: grid-template-columns 220ms var(--ease-out);
 }
 
-/* Chat needs a true viewport workspace so only the message list scrolls. */
+/* Chat needs a true viewport workspace so only the message list scrolls.
+   Override .shell's min-height: content + min-height:100dvh was growing the
+   grid past the viewport and leaking a second (body) scrollbar. */
 .shell--chat {
-  height: 100vh;
-  height: 100dvh;
+  height: 100%;
+  max-height: 100%;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.shell--chat > .sidebar,
+.shell--chat > .shell__body {
+  min-height: 0;
+  max-height: 100%;
+}
+
+.shell--chat > .sidebar {
+  position: relative;
+  top: auto;
+  height: 100%;
   overflow: hidden;
 }
 
@@ -1070,10 +1087,10 @@ kbd {
   flex-direction: column;
   min-width: 0;
   min-height: 0;
+  height: 100%;
 }
 
 .shell--chat .shell__body {
-  height: 100%;
   overflow: hidden;
 }
 
@@ -1084,11 +1101,18 @@ kbd {
   display: flex;
   align-items: center;
   gap: 10px;
+  flex-shrink: 0;
   height: 60px;
   padding: 0 24px;
   border-bottom: 1px solid var(--color-border);
   background: color-mix(in srgb, var(--color-bg) 82%, transparent);
   backdrop-filter: blur(12px) saturate(1.4);
+}
+
+/* No document scroll on Ask — sticky is unnecessary and can reintroduce a scrollport. */
+.shell--chat .topbar {
+  position: relative;
+  top: auto;
 }
 
 .topbar__menu {
@@ -1178,6 +1202,9 @@ kbd {
   overflow: hidden;
   display: flex;
   flex-direction: column;
+  flex: 1 1 auto;
+  min-height: 0;
+  height: auto;
 }
 
 .shell__main:focus {
@@ -2340,14 +2367,17 @@ mark.cite-highlight {
 /* ---------------------------------------------------------------- chat */
 
 .chat-layout {
-  flex: 1;
+  flex: 1 1 auto;
   min-height: 0;
   height: 100%;
+  max-height: 100%;
   width: 100%;
   display: grid;
   grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr);
   gap: 0;
   align-items: stretch;
+  overflow: hidden;
 }
 
 .chat {
@@ -2355,12 +2385,14 @@ mark.cite-highlight {
   grid-template-columns: minmax(0, 1fr);
   grid-template-rows: auto minmax(0, 1fr) auto;
   height: 100%;
+  max-height: 100%;
   min-height: 0;
   width: 100%;
   max-width: 820px;
   margin: 0 auto;
   padding: 0 20px;
   padding-bottom: env(safe-area-inset-bottom, 0px);
+  overflow: hidden;
 }
 
 .chat__header {
@@ -2384,18 +2416,21 @@ mark.cite-highlight {
 .chat__stage {
   position: relative;
   min-height: 0;
+  height: 100%;
   display: flex;
   flex-direction: column;
+  overflow: hidden;
 }
 
 .chat__scroll {
-  flex: 1;
+  flex: 1 1 auto;
   min-height: 0;
   overflow-x: hidden;
   overflow-y: auto;
   overscroll-behavior: contain;
   padding: 20px 4px;
-  padding-bottom: var(--composer-pad, 96px);
+  /* Composer is outside this scrollport; keep a small comfort pad only. */
+  padding-bottom: var(--composer-pad, 24px);
   scroll-behavior: smooth;
   -webkit-overflow-scrolling: touch;
 }

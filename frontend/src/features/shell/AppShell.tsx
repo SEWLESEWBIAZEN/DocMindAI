@@ -118,6 +118,13 @@ function Shell() {
   // Chat owns its own scroll region; flush shell padding so the composer can stick.
   const isChat = /\/chat(?:\/|$)/.test(location.pathname)
 
+  // Lock the document scrollport on Ask — otherwise body still scrolls beside .chat__scroll.
+  useEffect(() => {
+    const root = document.documentElement
+    root.classList.toggle('chat-locked', isChat)
+    return () => root.classList.remove('chat-locked')
+  }, [isChat])
+
   // Move focus to the page on navigation so screen readers announce the new view.
   const firstRender = useRef(true)
   useEffect(() => {
