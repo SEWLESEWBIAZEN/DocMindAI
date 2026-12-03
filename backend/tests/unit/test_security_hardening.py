@@ -28,6 +28,7 @@ from tests.conftest import PRODUCTION, SettingsFactory
         ("worker token dmw_AbCdEfGhIjKlMnOpQrStUv", "AbCdEfGhIjKl"),
         ("api key dmk_Zq9xYwVuTsRqPoNmLkJi", "Zq9xYwVuTsRq"),
         ("scim dmscim_Zq9xYwVuTsRqPoNmLkJi", "Zq9xYwVuTsRq"),
+        ("opened https://app/sign#dms_Zq9xYwVuTsRqPoNmLkJi", "Zq9xYwVuTsRq"),
         ("stripe said: Invalid API Key provided: sk_test_51AbCdEfGhIjKlMn", "51AbCdEfGh"),
         ("restricted rk_live_51AbCdEfGhIjKlMn", "51AbCdEfGh"),
         ("webhook secret whsec_AbCdEfGhIjKlMnOp", "AbCdEfGhIj"),
