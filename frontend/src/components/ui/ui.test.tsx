@@ -74,6 +74,29 @@ describe('Menu', () => {
     await user.keyboard('{Escape}')
     expect(screen.queryByRole('menu')).not.toBeInTheDocument()
   })
+
+  it('portals the popover out of overflow containers so it is not clipped', async () => {
+    const user = userEvent.setup()
+    const { container } = render(
+      <div className="table-wrap" style={{ overflow: 'auto', height: 40 }}>
+        <Menu
+          label="Row actions"
+          trigger="…"
+          items={[
+            { label: 'Open', onSelect: vi.fn() },
+            { label: 'Rename', onSelect: vi.fn() },
+            { label: 'Process again', onSelect: vi.fn() },
+          ]}
+        />
+      </div>,
+    )
+    await user.click(screen.getByRole('button', { name: 'Row actions' }))
+    const menu = screen.getByRole('menu', { name: 'Row actions' })
+    expect(menu).toBeInTheDocument()
+    expect(container.querySelector('.table-wrap')?.contains(menu)).toBe(false)
+    expect(document.body.contains(menu)).toBe(true)
+    expect(menu.className).toContain('menu__popover--portal')
+  })
 })
 
 describe('Toast', () => {

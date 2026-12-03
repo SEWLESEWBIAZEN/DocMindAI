@@ -650,9 +650,7 @@ kbd {
 }
 
 .menu__popover {
-  position: absolute;
-  top: calc(100% + 6px);
-  z-index: 40;
+  z-index: 60;
   min-width: 220px;
   max-width: 320px;
   padding: 5px;
@@ -663,12 +661,13 @@ kbd {
   animation: toast-in 120ms var(--ease-out);
 }
 
-.menu__popover--end {
-  right: 0;
-}
-
-.menu__popover--start {
+/* Portaled to document.body so overflow parents (e.g. .table-wrap) cannot clip it. */
+.menu__popover--portal {
+  position: fixed;
+  top: 0;
   left: 0;
+  right: auto;
+  margin: 0;
 }
 
 .menu__header {
@@ -1006,8 +1005,7 @@ kbd {
   white-space: nowrap;
 }
 
-.ws-switcher .menu__popover {
-  width: 100%;
+.menu__popover--match-trigger {
   max-width: none;
 }
 
@@ -1069,8 +1067,9 @@ kbd {
     display: none;
   }
 
-  .shell--collapsed .ws-switcher .menu__popover {
-    width: 260px;
+  .shell--collapsed .menu__popover--match-trigger {
+    /* Trigger is icon-only when collapsed; keep a readable panel width. */
+    min-width: 260px;
   }
 
   .shell--collapsed .sidebar__new {
@@ -4332,15 +4331,10 @@ mark.reading-highlight {
   flex: none;
 }
 
-/* The workspace switcher sits at the foot of the sidebar: its menu opens upwards. */
+/* The workspace switcher sits at the foot of the sidebar; Menu portals and flips. */
 .sidebar__foot {
   display: grid;
   gap: 6px;
   position: relative;
   z-index: 5;
-}
-
-.sidebar__foot .menu__popover {
-  top: auto;
-  bottom: calc(100% + 6px);
 }
