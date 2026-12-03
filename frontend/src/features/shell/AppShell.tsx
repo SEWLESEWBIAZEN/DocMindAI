@@ -115,6 +115,9 @@ function Shell() {
     setNavOpen(false)
   }
 
+  // Chat owns its own scroll region; flush shell padding so the composer can stick.
+  const isChat = /\/chat(?:\/|$)/.test(location.pathname)
+
   // Move focus to the page on navigation so screen readers announce the new view.
   const firstRender = useRef(true)
   useEffect(() => {
@@ -130,7 +133,9 @@ function Shell() {
   }, [location.pathname])
 
   return (
-    <div className={`shell${navOpen ? ' shell--nav-open' : ''}${collapsed ? ' shell--collapsed' : ''}`}>
+    <div
+      className={`shell${navOpen ? ' shell--nav-open' : ''}${collapsed ? ' shell--collapsed' : ''}${isChat ? ' shell--chat' : ''}`}
+    >
       <a href="#main" className="skip-link">
         Skip to content
       </a>
@@ -138,7 +143,7 @@ function Shell() {
       {navOpen && <div className="shell__scrim" onClick={() => setNavOpen(false)} aria-hidden="true" />}
       <div className="shell__body">
         <Topbar onOpenNav={() => setNavOpen(true)} navOpen={navOpen} />
-        <main id="main" className="shell__main" ref={main}>
+        <main id="main" className={`shell__main${isChat ? ' shell__main--chat' : ''}`} ref={main}>
           <ErrorBoundary resetKey={location.pathname}>
             <MfaGate>
               <SettingsTabs />

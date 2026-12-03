@@ -48,9 +48,11 @@ import { useVoice } from '../voice/VoiceContext'
 import { AnswerFeedback } from './AnswerFeedback'
 import { AnswerMarkdown } from './AnswerMarkdown'
 import { CitationCard } from './CitationCard'
+import { isNearBottom } from './scroll'
 import { SourcePreview } from './SourcePreview'
 
 const MAX_CHARS = 2000
+const COMPOSER_MAX_HEIGHT = 200
 
 function useTitle(title: string) {
   useEffect(() => {
@@ -110,6 +112,10 @@ export function ChatPage() {
   const reading = useRef<{ active: boolean; offset: number; text: string }>({ active: false, offset: 0, text: '' })
   const scroller = useRef<HTMLDivElement>(null)
   const input = useRef<HTMLTextAreaElement>(null)
+  const composer = useRef<HTMLFormElement>(null)
+  /** Follow the stream only while the user stays near the bottom. */
+  const stickToBottom = useRef(true)
+  const [showJump, setShowJump] = useState(false)
   const streaming = live !== null
 
   // Route changed to another conversation (or "new"): reset the view.
@@ -153,13 +159,61 @@ export function ChatPage() {
 
   useTitle(detail.data?.title ?? 'Ask')
 
-  const scrollToEnd = useCallback(() => {
+  const updateJumpVisibility = useCallback(() => {
+    const node = scroller.current
+    if (!node) return
+    const near = isNearBottom(node)
+    stickToBottom.current = near
+    setShowJump(!near && (messages.length > 0 || live !== null))
+  }, [live, messages.length])
+
+  const scrollToEnd = useCallback((force = false) => {
     requestAnimationFrame(() => {
       const node = scroller.current
-      if (node) node.scrollTop = node.scrollHeight
+      if (!node) return
+      if (!force && !stickToBottom.current) {
+        setShowJump(true)
+        return
+      }
+      node.scrollTop = node.scrollHeight
+      stickToBottom.current = true
+      setShowJump(false)
     })
   }, [])
-  useEffect(scrollToEnd, [messages.length, live?.text, scrollToEnd])
+
+  // Land at the latest message when opening a conversation.
+  useEffect(() => {
+    if (!activeId || history.isLoading) return
+    stickToBottom.current = true
+    setShowJump(false)
+    scrollToEnd(true)
+  }, [activeId, history.isLoading, scrollToEnd])
+
+  // Stick to bottom during streaming only when the user hasn't scrolled up.
+  useEffect(() => {
+    if (live === null) return
+    scrollToEnd(false)
+  }, [live?.text, live, scrollToEnd])
+
+  // Comfort pad under the last message; composer sits outside the scrollport.
+  useEffect(() => {
+    const form = composer.current
+    const node = scroller.current
+    if (!form || !node) return
+    const sync = () => {
+      // Extra room when the textarea grows so the jump control doesn't cover text.
+      const extra = Math.max(0, form.offsetHeight - 88)
+      node.style.setProperty('--composer-pad', `${24 + extra}px`)
+    }
+    sync()
+    const observer = new ResizeObserver(sync)
+    observer.observe(form)
+    return () => observer.disconnect()
+  }, [activeId, live])
+
+  const onScrollerScroll = () => {
+    updateJumpVisibility()
+  }
 
   const persist = (conversationId: string, update: (items: ChatMessage[]) => ChatMessage[]) => {
     setMessages((current) => {
@@ -278,7 +332,13 @@ export function ChatPage() {
     const content = question.trim()
     if (!content || streaming) return
     setDraft('')
+    if (input.current) {
+      input.current.style.height = 'auto'
+    }
+    stickToBottom.current = true
+    setShowJump(false)
     setLive({ user: null, pendingQuestion: content, assistant: null, text: '', stopping: false })
+    scrollToEnd(true)
     let conversationId = activeId
     if (!conversationId) {
       try {
@@ -323,8 +383,11 @@ export function ChatPage() {
   const regenerateLatest = async (message: ChatMessage) => {
     if (!activeId || streaming) return
     const id = activeId
+    stickToBottom.current = true
+    setShowJump(false)
     setMessages((items) => items.filter((m) => m.id !== message.id))
     setLive({ user: null, pendingQuestion: null, assistant: null, text: '', stopping: false })
+    scrollToEnd(true)
     await runStream(id, (options) => regenerate(ws, id, message.id, options))
   }
 
@@ -352,10 +415,18 @@ export function ChatPage() {
 
   const loadOlder = async () => {
     if (!activeId || olderCursor === null) return
+    const node = scroller.current
+    const prevHeight = node?.scrollHeight ?? 0
+    const prevTop = node?.scrollTop ?? 0
     try {
       const page = await listMessages(ws, activeId, olderCursor)
       setMessages((items) => [...page.items, ...items])
       setOlderCursor(page.next_before)
+      requestAnimationFrame(() => {
+        if (!node) return
+        node.scrollTop = prevTop + (node.scrollHeight - prevHeight)
+        updateJumpVisibility()
+      })
     } catch (err) {
       toast.error(errorMessage(err))
     }
@@ -435,45 +506,62 @@ export function ChatPage() {
         )}
       </header>
 
-      <div className="chat__scroll" ref={scroller}>
-        {activeId && history.isLoading ? (
-          <Loading label="Loading conversation" lines={6} />
-        ) : empty ? (
-          <Welcome onPick={(q) => void ask(q)} hasSources={currentSources.documentIds.length + currentSources.collectionIds.length > 0} />
-        ) : (
-          <div className="chat__messages" aria-label="Conversation" role="log" aria-live="off">
-            {olderCursor !== null && (
-              <Button size="sm" variant="ghost" icon="history" onClick={() => void loadOlder()}>
-                Load earlier messages
-              </Button>
-            )}
-            {messages.map((message) =>
-              message.role === 'user' ? (
-                <UserMessage key={message.id} content={message.content} />
-              ) : (
-                <AssistantMessage
-                  key={message.id}
-                  message={message}
-                  canRegenerate={!streaming && message.id === latestAssistantId}
-                  onRegenerate={() => void regenerateLatest(message)}
-                  activeCitation={activeCitation?.message === message.id ? activeCitation.n : null}
-                  onCitation={(n) => setActiveCitation({ message: message.id, n })}
-                  onUpdated={(updated) =>
-                    persist(updated.conversation_id, (items) => items.map((m) => (m.id === updated.id ? updated : m)))
-                  }
-                />
-              ),
-            )}
-            {live?.pendingQuestion && <UserMessage content={live.pendingQuestion} />}
-            {live && <StreamingMessage text={live.text} stopping={live.stopping} />}
-          </div>
+      <div className="chat__stage">
+        <div className="chat__scroll" ref={scroller} onScroll={onScrollerScroll}>
+          {activeId && history.isLoading ? (
+            <Loading label="Loading conversation" lines={6} />
+          ) : empty ? (
+            <Welcome onPick={(q) => void ask(q)} hasSources={currentSources.documentIds.length + currentSources.collectionIds.length > 0} />
+          ) : (
+            <div className="chat__messages" aria-label="Conversation" role="log" aria-live="off">
+              {olderCursor !== null && (
+                <div className="chat__earlier">
+                  <Button size="sm" variant="ghost" icon="history" onClick={() => void loadOlder()}>
+                    Load earlier messages
+                  </Button>
+                </div>
+              )}
+              {messages.map((message) =>
+                message.role === 'user' ? (
+                  <UserMessage key={message.id} content={message.content} />
+                ) : (
+                  <AssistantMessage
+                    key={message.id}
+                    message={message}
+                    canRegenerate={!streaming && message.id === latestAssistantId}
+                    onRegenerate={() => void regenerateLatest(message)}
+                    activeCitation={activeCitation?.message === message.id ? activeCitation.n : null}
+                    onCitation={(n) => setActiveCitation({ message: message.id, n })}
+                    onUpdated={(updated) =>
+                      persist(updated.conversation_id, (items) => items.map((m) => (m.id === updated.id ? updated : m)))
+                    }
+                  />
+                ),
+              )}
+              {live?.pendingQuestion && <UserMessage content={live.pendingQuestion} />}
+              {live && <StreamingMessage text={live.text} stopping={live.stopping} />}
+            </div>
+          )}
+        </div>
+        {showJump && (
+          <button
+            type="button"
+            className="chat__jump"
+            onClick={() => {
+              stickToBottom.current = true
+              scrollToEnd(true)
+            }}
+          >
+            <Icon name="chevronDown" size={16} />
+            Scroll to latest
+          </button>
         )}
       </div>
       <p className="sr-only" role="status" aria-live="polite">
         {announcement}
       </p>
 
-      <form className="composer" onSubmit={submit}>
+      <form className="composer" ref={composer} onSubmit={submit}>
         <div className="composer__box">
           <label htmlFor="composer" className="sr-only">
             Ask a question about your documents
@@ -486,10 +574,11 @@ export function ChatPage() {
             placeholder={streaming ? 'Answering…' : 'Ask a question about your documents…'}
             value={draft}
             maxLength={MAX_CHARS}
+            disabled={streaming}
             onChange={(event) => {
               setDraft(event.target.value)
               event.target.style.height = 'auto'
-              event.target.style.height = `${Math.min(event.target.scrollHeight, 200)}px`
+              event.target.style.height = `${Math.min(event.target.scrollHeight, COMPOSER_MAX_HEIGHT)}px`
             }}
             onKeyDown={onKeyDown}
             aria-describedby="composer-hint"
@@ -564,13 +653,15 @@ function Welcome({ onPick, hasSources }: { onPick: (question: string) => void; h
   const { base, can } = useWorkspace()
   const samples = useSamples()
   const noDocs = docs.data?.total === 0 && !hasSources
+  const firstName = user.display_name.split(' ')[0]
   return (
     <div className="chat__welcome">
-      <span className="empty-state__icon" aria-hidden="true">
+      <span className="chat__welcome-mark" aria-hidden="true">
         <Icon name="sparkles" size={22} />
       </span>
-      <h2 style={{ fontSize: '1.35rem' }}>What would you like to know, {user.display_name.split(' ')[0]}?</h2>
-      <p className="muted" style={{ maxWidth: '52ch' }}>
+      <p className="chat__welcome-brand">DocuMind</p>
+      <h2 className="chat__welcome-title">What would you like to know{firstName ? `, ${firstName}` : ''}?</h2>
+      <p className="chat__welcome-copy muted">
         {hasSources
           ? 'Answers use only the sources you selected, with a citation for every claim.'
           : 'Answers come from the ready documents in this workspace, with a citation for every claim.'}
@@ -590,7 +681,7 @@ function Welcome({ onPick, hasSources }: { onPick: (question: string) => void; h
           )}
         </Alert>
       ) : (
-        <div className="suggestions">
+        <div className="suggestions" role="list">
           {(samples.data?.loaded && !hasSources
             ? samples.data.questions.slice(0, 4)
             : [
@@ -600,7 +691,7 @@ function Welcome({ onPick, hasSources }: { onPick: (question: string) => void; h
                 'What changed compared to the previous version?',
               ]
           ).map((q) => (
-            <button key={q} type="button" className="suggestion" onClick={() => onPick(q)}>
+            <button key={q} type="button" className="suggestion" role="listitem" onClick={() => onPick(q)}>
               {q}
             </button>
           ))}
