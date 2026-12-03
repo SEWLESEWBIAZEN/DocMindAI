@@ -44,6 +44,7 @@ from documind.application.ports import ObjectStorageProvider
 from documind.application.signing.portal_service import (
     PortalAccess,
     PortalService,
+    end_portal_session,
     invalid_link,
     invite_access,
     limit_exchange,
@@ -151,10 +152,12 @@ async def start_session(
 @router.delete(
     "/session",
     status_code=status.HTTP_204_NO_CONTENT,
-    summary="Leave the portal (forget the session cookie)",
+    summary="Leave the portal (end the session and forget its cookie)",
     dependencies=_csrf,
 )
-async def end_session(container: ContainerDep) -> Response:
+async def end_session(request: Request, container: ContainerDep, control: SessionDep) -> Response:
+    # Ended on the server too: a copied cookie stops working once the recipient leaves.
+    await end_portal_session(control, request.cookies.get(SIGN_COOKIE))
     response = Response(status_code=status.HTTP_204_NO_CONTENT)
     response.delete_cookie(
         key=SIGN_COOKIE,

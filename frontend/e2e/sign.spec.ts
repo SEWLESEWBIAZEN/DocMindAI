@@ -17,6 +17,15 @@ import { MAILPIT, PASSWORD, registerAndSignIn, totp, uniqueEmail } from './suppo
 const BACKEND = process.env.E2E_BACKEND_CONTAINER ?? 'documind-backend-1'
 const SHOTS = process.env.E2E_SHOTS
 
+/** Content Security Policy violations reported by the browser (the production CSP is strict). */
+function watchCsp(page: Page): string[] {
+  const violations: string[] = []
+  page.on('console', (m) => {
+    if (/Content Security Policy|Refused to/i.test(m.text())) violations.push(m.text())
+  })
+  return violations
+}
+
 async function shot(page: Page, name: string) {
   if (SHOTS) await page.screenshot({ path: `${SHOTS}/${name}.png`, fullPage: false })
 }
@@ -58,6 +67,7 @@ test('prepare, send, sign by link and in the app, then download', async ({ page,
   test.setTimeout(300_000)
   const base = baseURL ?? 'http://localhost:5173'
   const rita = uniqueEmail('rita')
+  const senderCsp = watchCsp(page)
   await page.setViewportSize({ width: 1440, height: 900 })
   await registerAndSignIn(page, base, 'Sam Sender', uniqueEmail('sam'))
   const workspace = new URL(page.url()).pathname.split('/')[2]
@@ -159,6 +169,7 @@ test('prepare, send, sign by link and in the app, then download', async ({ page,
   const link = await signLink(rita)
   const phone = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, hasTouch: true, colorScheme: 'dark' })
   const portal = await phone.newPage()
+  const portalCsp = watchCsp(portal)
   await portal.goto(link.replace(/^https?:\/\/[^/]+/, base))
   await expect(portal.getByRole('heading', { name: 'Consulting agreement' })).toBeVisible()
   expect(new URL(portal.url()).hash).toBe('') // the token left the address bar
@@ -236,6 +247,7 @@ test('prepare, send, sign by link and in the app, then download', async ({ page,
   await portal.reload()
   await expect(portal.getByRole('button', { name: 'Signed PDF' })).toBeVisible()
   await phone.close()
+  expect([...senderCsp, ...portalCsp]).toEqual([])
 })
 
 test('a bad or used link shows one generic message', async ({ page }) => {

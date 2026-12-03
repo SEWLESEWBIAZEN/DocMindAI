@@ -935,7 +935,7 @@ export interface paths {
         put?: never;
         /** Exchange an emailed signing link for a portal session */
         post: operations["start_session_api_v1_sign_session_post"];
-        /** Leave the portal (forget the session cookie) */
+        /** Leave the portal (end the session and forget its cookie) */
         delete: operations["end_session_api_v1_sign_session_delete"];
         options?: never;
         head?: never;

@@ -151,6 +151,14 @@ async def session_access(control: AsyncSession, raw: str | None) -> PortalAccess
     return PortalAccess(row.workspace_id, row.agreement_id, row.recipient_id, row.via)
 
 
+async def end_portal_session(control: AsyncSession, raw: str | None) -> None:
+    """Revoke a portal session token, if it is one. Leaving twice, or with no cookie, is fine."""
+    row = await _valid_token(control, raw, "session")
+    if row is not None:
+        row.revoked_at = utcnow()
+        await control.commit()
+
+
 async def limit_exchange(
     limiter: RateLimiter, settings: Settings, meta: RequestMeta, raw: str
 ) -> None:

@@ -30,6 +30,7 @@ from tests.integration.test_infrastructure import (  # noqa: F401
     ready,
     run_routed_job,
 )
+from tests.integration.test_signing_api import draft
 
 pytestmark = pytest.mark.integration
 
@@ -80,6 +81,7 @@ def victim(api: Api) -> dict[str, Any]:
         headers=elevated,
     )
     assert version.status_code == 201, version.text
+    agreement = draft(api, w, h, [("Vic Signer", "vic@outside.example", 1)])
     return {
         "workspace_id": w,
         "headers": h,
@@ -94,6 +96,9 @@ def victim(api: Api) -> dict[str, Any]:
             "deadline_id": deadline.json()["id"],
             "worker_id": worker.json()["id"],
             "version_id": version.json()["id"],
+            "agreement_id": agreement["id"],
+            "recipient_id": agreement["recipients"][0]["id"],
+            "kind": "final",
             "provider": "openai",
         },
     }
@@ -122,6 +127,12 @@ BODIES: dict[tuple[str, str], dict[str, Any]] = {
     ("put", "/conversations/{conversation_id}/messages/{message_id}/feedback"): {
         "json": {"rating": "down"}
     },
+    ("patch", "/agreements/{agreement_id}"): {"json": {"lock_version": 1, "title": "Pwned"}},
+    ("put", "/agreements/{agreement_id}/recipients"): {
+        "json": {"lock_version": 1, "recipients": [{"name": "Eve", "email": "eve@evil.example"}]}
+    },
+    ("put", "/agreements/{agreement_id}/fields"): {"json": {"lock_version": 1, "fields": []}},
+    ("post", "/agreements/{agreement_id}/void"): {"json": {"reason": "Pwned"}},
 }
 
 
@@ -155,6 +166,9 @@ def snapshot(api: Api, v: dict[str, Any]) -> dict[str, Any]:
         "keys": len(api.client.get(f"{base}/api-keys", headers=h).json()),
         "deadlines": api.client.get(f"{base}/deadlines", headers=h).text,
         "infrastructure": api.client.get(f"{base}/infrastructure", headers=h).text,
+        "agreement": api.client.get(
+            f"{base}/agreements/{v['ids']['agreement_id']}", headers=h
+        ).text,
     }
 
 
@@ -184,7 +198,7 @@ def test_victim_ids_are_not_reachable_through_the_attackers_workspace(iapi: Api)
     with_ids = [
         (m, p)
         for m, p in operations(api)
-        if set(re.findall(r"\{(\w+)\}", p)) & (set(v["ids"]) - {"provider"})
+        if set(re.findall(r"\{(\w+)\}", p)) & (set(v["ids"]) - {"provider", "kind"})
     ]
     assert len(with_ids) > 40  # every route taking an ID the victim really has
 

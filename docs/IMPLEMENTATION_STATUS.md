@@ -587,3 +587,27 @@ Tests at the end of Phase 10 (2026-11-24), all run locally:
   when saved, as before.
 - **Still open from Phase 9:** manual screen-reader tests, sessions with blind and low-vision
   users, and an independent penetration test.
+
+## DocuMind Sign, milestone M1 (ADR 0041) — awaiting approval
+
+Design: `docs/documind-sign/02-technical-design.md`. Report: `docs/documind-sign/05-m1-report.md`.
+Test results: `docs/documind-sign/04-test-results.md`. Runbook: `docs/runbooks/signing.md`.
+
+| Item | Status | Evidence |
+|---|---|---|
+| Schema: control 0024 (`signing_tokens`, permissions, plan limits), data plane dp0006 (agreement tables, append-only events) | [x] | `test_signing_schema.py` (3) |
+| Domain: states, transitions, sequential and parallel routing, page coordinates for all rotations | [x] | `test_signing_domain.py` |
+| PDF engine: snapshot (pikepdf), stamping, signature images, certificate | [x] | `test_signing_pdf.py` |
+| Agreements API, portal API, notifications outbox, finalization, sweeps, verify | [x] | `test_signing_api.py` (9), `test_signing_concurrency.py` (2) |
+| Frontend: Signatures page, wizard, field editor (PDF.js), agreement page, public portal | [x] | `e2e/sign.spec.ts` (2), Vitest `features/sign` (24) |
+| Tenant and portal isolation | [x] | `test_tenant_isolation_sweep.py` (agreements included), `test_signing_isolation.py` (7) |
+| Evidence files: orphans, workspace migration, export, organization deletion (C1) | [x] | `test_orphaned_objects.py`, `test_signing_evidence_moves_with_the_workspace` |
+| Production CSP with PDF.js | [~] | No violations against the production build with the production policy locally (without `upgrade-insecure-requests`); not run on the HTTPS smoke stack |
+| Production email delivery | [ ] | **NOT VERIFIED** — Mailpit only |
+| Full flow on a dedicated or external data plane | [ ] | Not run |
+
+### DocuMind Sign follow-ups / known issues
+
+- No legal review yet; the product makes no legal validity or compliance claim (`03-legal-and-compliance-considerations.md`).
+- No dedicated tests yet for Redis being down during signing or a worker killed mid-finalization.
+- The 2FA recovery-codes dialog sometimes closed by itself during e2e set-up (outside Sign; to investigate).
