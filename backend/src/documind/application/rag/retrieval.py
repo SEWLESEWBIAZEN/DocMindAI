@@ -14,6 +14,7 @@ from documind.domain.errors import NotFoundError, ServiceUnavailableError, Valid
 from documind.domain.identity.permissions import Permission
 from documind.domain.identity.policies import WorkspaceContext
 from documind.domain.processing.errors import ProcessingError, ProviderAccessError
+from documind.domain.rag.coverage import COVERAGE_DOCUMENT_LIMIT, diversify_chunks
 from documind.domain.rag.fusion import reciprocal_rank_fusion
 from documind.domain.rag.models import RetrievedChunk
 from documind.infrastructure.database.repositories.retrieval import (
@@ -77,12 +78,20 @@ def reindex_warning(count: int, titles: list[str], *, mode: RetrievalMode) -> Se
 
 
 @dataclass(frozen=True, slots=True)
+class ScopedDocument:
+    id: uuid.UUID
+    title: str
+
+
+@dataclass(frozen=True, slots=True)
 class RetrievalResult:
     chunks: list[RetrievedChunk]
     warnings: list[SearchWarning]
     mode: RetrievalMode
     embedding_model: str
     query_tokens: int
+    #: Authoritative titles when the question needs every in-scope document.
+    scoped_documents: tuple[ScopedDocument, ...] = ()
 
 
 def fuse(
@@ -179,6 +188,7 @@ class RetrievalService:
         top_k: int | None = None,
         document_ids: Sequence[uuid.UUID] | None = None,
         collection_ids: Sequence[uuid.UUID] | None = None,
+        cover_all_documents: bool = False,
     ) -> RetrievalResult:
         ctx.require(Permission.DOCUMENTS_READ)
         query = " ".join(query.split())
@@ -212,13 +222,66 @@ class RetrievalService:
             min_similarity=opts.min_similarity,
             ef_search=opts.ef_search,
         )
+        keep = max(k, candidates) if cover_all_documents else k
         if opts.hybrid:
             keyword_hits = await self._repo.keyword_search(scope, query, limit=candidates)
-            chunks = fuse(vector_hits, keyword_hits, top_k=k)
+            chunks = fuse(vector_hits, keyword_hits, top_k=keep)
             mode = "hybrid"
         else:
-            chunks, mode = vector_hits[:k], "vector"
+            chunks, mode = vector_hits[:keep], "vector"
         stale, titles = await self._repo.stale_documents(scope, self._embedder.model)
         if stale:
             warnings.append(reindex_warning(stale, titles, mode=mode))
-        return RetrievalResult(chunks, warnings, mode, self._embedder.model, batch.input_tokens)
+        scoped: tuple[ScopedDocument, ...] = ()
+        if cover_all_documents:
+            chunks, scoped, coverage_warnings = await self._cover_documents(scope, chunks, k)
+            warnings.extend(coverage_warnings)
+        return RetrievalResult(
+            chunks, warnings, mode, self._embedder.model, batch.input_tokens, scoped
+        )
+
+    async def _cover_documents(
+        self,
+        scope: SearchScope,
+        ranked: list[RetrievedChunk],
+        top_k: int,
+    ) -> tuple[list[RetrievedChunk], tuple[ScopedDocument, ...], list[SearchWarning]]:
+        """Ensure every searchable document in scope can appear in the answer."""
+        warnings: list[SearchWarning] = []
+        inventory, total = await self._repo.searchable_documents(
+            scope, limit=COVERAGE_DOCUMENT_LIMIT
+        )
+        if total > len(inventory):
+            warnings.append(
+                SearchWarning(
+                    "coverage_partial",
+                    f"This question asks about every document in scope; covering "
+                    f"{len(inventory)} of {total} (the first by title).",
+                    count=total,
+                )
+            )
+        if not inventory:
+            return ranked[:top_k], (), warnings
+
+        present = {c.document_id for c in ranked}
+        for doc in inventory:
+            if doc.id in present:
+                continue
+            fillers = await self._repo.document_chunks(
+                scope.workspace_id,
+                doc.id,
+                page_start=None,
+                page_end=None,
+                limit=1,
+                viewer=scope.viewer,
+            )
+            if fillers:
+                ranked.append(fillers[0])
+                present.add(doc.id)
+
+        doc_ids = [d.id for d in inventory]
+        # At least one slot per inventory document, without discarding useful extras.
+        budget = max(top_k, len(inventory))
+        covered = diversify_chunks(ranked, document_ids=doc_ids, max_chunks=budget)
+        scoped = tuple(ScopedDocument(d.id, d.title) for d in inventory)
+        return covered, scoped, warnings

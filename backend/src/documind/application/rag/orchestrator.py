@@ -25,6 +25,7 @@ from documind.application.rag.retrieval import (
     RetrievalMode,
     RetrievalResult,
     RetrievalService,
+    ScopedDocument,
     SearchWarning,
 )
 from documind.domain.errors import (
@@ -39,6 +40,7 @@ from documind.domain.processing.errors import ProcessingError, ProviderAccessErr
 from documind.domain.processing.tokens import estimate_tokens
 from documind.domain.rag.citations import resolve_citations, split_insufficient, strip_markers
 from documind.domain.rag.context import build_context
+from documind.domain.rag.coverage import wants_document_coverage
 from documind.domain.rag.models import BuiltContext, Citation, ContextSource, Turn
 from documind.domain.rag.prompts import INSUFFICIENT_CONTEXT_ANSWER, INSUFFICIENT_CONTEXT_SENTINEL
 from documind.infrastructure.database.repositories.visibility import viewer_of
@@ -112,6 +114,7 @@ class PreparedAnswer:
     history: list[Turn]
     condense_usage: LLMUsage = field(default_factory=LLMUsage)
     started: float = field(default_factory=time.monotonic)
+    scope_documents: tuple[ScopedDocument, ...] = ()
 
 
 def _without_sentinel(text: str) -> str:
@@ -163,14 +166,21 @@ class RAGOrchestrator:
         )
         condensed = await self._condenser.condense(history, question) if question else None
         query = condensed.query if condensed else question
+        cover = wants_document_coverage(question)
         retrieval = await self._retrieval.retrieve(
             ctx,
             query,
             top_k=request.top_k,
             document_ids=request.document_ids,
             collection_ids=request.collection_ids,
+            cover_all_documents=cover,
         )
-        context = build_context(retrieval.chunks, max_tokens=self._options.context_max_tokens)
+        cover_ids = [d.id for d in retrieval.scoped_documents] or None
+        context = build_context(
+            retrieval.chunks,
+            max_tokens=self._options.context_max_tokens,
+            cover_document_ids=cover_ids,
+        )
         return PreparedAnswer(
             question=question,
             retrieval_query=query,
@@ -179,6 +189,7 @@ class RAGOrchestrator:
             history=history,
             condense_usage=condensed.usage if condensed else LLMUsage(),
             started=started,
+            scope_documents=retrieval.scoped_documents,
         )
 
     def _finish(
@@ -222,7 +233,12 @@ class RAGOrchestrator:
         )
 
     def _messages(self, prep: PreparedAnswer) -> list[ChatMessage]:
-        return self._prompts.answer_messages(prep.question, prep.context, prep.history)
+        return self._prompts.answer_messages(
+            prep.question,
+            prep.context,
+            prep.history,
+            scope_titles=tuple(d.title for d in prep.scope_documents),
+        )
 
     async def generate(self, prep: PreparedAnswer) -> RagAnswer:
         if not prep.context.sources:
