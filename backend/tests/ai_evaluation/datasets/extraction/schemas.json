@@ -1,0 +1,244 @@
+[
+ {
+  "id": "employment_contract",
+  "mode": "fields",
+  "fields": [
+   {
+    "key": "employer_name",
+    "label": "Employer",
+    "description": "The employer's legal name.",
+    "type": "text",
+    "match": "text"
+   },
+   {
+    "key": "employee_name",
+    "label": "Employee",
+    "description": "The employee's full name.",
+    "type": "text",
+    "match": "text"
+   },
+   {
+    "key": "job_title",
+    "label": "Job title",
+    "description": "The employee's position.",
+    "type": "text",
+    "match": "text"
+   },
+   {
+    "key": "start_date",
+    "label": "Employment start date",
+    "description": "When the employment starts.",
+    "type": "date",
+    "match": "date"
+   },
+   {
+    "key": "end_date",
+    "label": "Employment end date",
+    "description": "When the employment ends.",
+    "type": "date",
+    "match": "date"
+   },
+   {
+    "key": "monthly_salary",
+    "label": "Monthly salary",
+    "description": "The monthly salary with its currency.",
+    "type": "money",
+    "match": "money"
+   },
+   {
+    "key": "probation_period",
+    "label": "Probation period",
+    "description": "Length of the probation period.",
+    "type": "text",
+    "match": "text"
+   },
+   {
+    "key": "notice_period",
+    "label": "Notice period",
+    "description": "Notice needed to end the contract.",
+    "type": "text",
+    "match": "text"
+   },
+   {
+    "key": "renewal_conditions",
+    "label": "Renewal conditions",
+    "description": "Whether and how the contract can be renewed.",
+    "type": "text",
+    "match": "text"
+   },
+   {
+    "key": "governing_law",
+    "label": "Governing law",
+    "description": "Which law governs the contract.",
+    "type": "text",
+    "match": "text"
+   },
+   {
+    "key": "employee_id",
+    "label": "Employee ID",
+    "description": "The employee identification number.",
+    "type": "text",
+    "match": "exact"
+   }
+  ]
+ },
+ {
+  "id": "employee_records",
+  "mode": "items",
+  "fields": [
+   {
+    "key": "employee_name",
+    "label": "Employee",
+    "description": "The employee's full name.",
+    "type": "text",
+    "match": "text"
+   },
+   {
+    "key": "job_title",
+    "label": "Job title",
+    "description": "The employee's position.",
+    "type": "text",
+    "match": "text"
+   },
+   {
+    "key": "monthly_salary",
+    "label": "Monthly salary",
+    "description": "The monthly salary with currency.",
+    "type": "money",
+    "match": "money"
+   }
+  ]
+ },
+ {
+  "id": "payment_records",
+  "mode": "items",
+  "fields": [
+   {
+    "key": "payment_date",
+    "label": "Payment date",
+    "description": "When the salary payment was made.",
+    "type": "date",
+    "match": "date"
+   },
+   {
+    "key": "amount",
+    "label": "Amount",
+    "description": "Amount paid, with currency.",
+    "type": "money",
+    "match": "money"
+   },
+   {
+    "key": "note",
+    "label": "Note",
+    "description": "What the payment was for.",
+    "type": "text",
+    "match": "text"
+   }
+  ]
+ },
+ {
+  "id": "invoice",
+  "mode": "fields",
+  "template": "invoice",
+  "fields": [
+   {
+    "key": "vendor",
+    "label": "Vendor",
+    "description": "Who issued the invoice.",
+    "type": "text",
+    "match": "text"
+   },
+   {
+    "key": "invoice_number",
+    "label": "Invoice number",
+    "description": "The invoice's number or reference.",
+    "type": "text",
+    "match": "exact"
+   },
+   {
+    "key": "invoice_date",
+    "label": "Invoice date",
+    "description": "When the invoice was issued.",
+    "type": "date",
+    "match": "date"
+   },
+   {
+    "key": "due_date",
+    "label": "Due date",
+    "description": "When payment is due.",
+    "type": "date",
+    "match": "date"
+   },
+   {
+    "key": "total",
+    "label": "Total",
+    "description": "The total amount due, with currency.",
+    "type": "money",
+    "match": "money"
+   }
+  ]
+ },
+ {
+  "id": "contract_terms",
+  "mode": "fields",
+  "template": "contract_terms",
+  "fields": [
+   {
+    "key": "parties",
+    "label": "Parties",
+    "description": "The parties to the agreement.",
+    "type": "text",
+    "match": "text"
+   },
+   {
+    "key": "effective_date",
+    "label": "Effective date",
+    "description": "When the agreement starts.",
+    "type": "date",
+    "match": "date"
+   },
+   {
+    "key": "term",
+    "label": "Term",
+    "description": "How long the agreement runs.",
+    "type": "text",
+    "match": "text"
+   },
+   {
+    "key": "renewal",
+    "label": "Renewal",
+    "description": "Whether and how it renews.",
+    "type": "text",
+    "match": "text"
+   },
+   {
+    "key": "termination_notice",
+    "label": "Notice to end or not renew",
+    "description": "Notice needed to terminate or stop renewal.",
+    "type": "text",
+    "match": "text"
+   },
+   {
+    "key": "payment_terms",
+    "label": "Payment terms",
+    "description": "Fees, invoicing and when payment is due.",
+    "type": "text",
+    "match": "text"
+   },
+   {
+    "key": "liability_cap",
+    "label": "Liability cap",
+    "description": "Limits on liability.",
+    "type": "money",
+    "match": "money"
+   },
+   {
+    "key": "governing_law",
+    "label": "Governing law",
+    "description": "Which law governs the agreement.",
+    "type": "text",
+    "match": "text"
+   }
+  ]
+ }
+]

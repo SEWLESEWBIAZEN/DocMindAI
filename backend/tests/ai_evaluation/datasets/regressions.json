@@ -1,0 +1,74 @@
+[
+ {
+  "id": "R-01",
+  "title": "Document inventory requests answered through vector retrieval",
+  "status": "fixed",
+  "note": "Fixed by the document list in every chat prompt (rag-answer-v4)."
+ },
+ {
+  "id": "R-02",
+  "title": "Incorrect document IDs in citations",
+  "status": "guarded",
+  "note": ""
+ },
+ {
+  "id": "R-03",
+  "title": "Missing citations",
+  "status": "guarded",
+  "note": ""
+ },
+ {
+  "id": "R-04",
+  "title": "Unsupported factual claims",
+  "status": "guarded",
+  "note": ""
+ },
+ {
+  "id": "R-05",
+  "title": "Incorrect page references",
+  "status": "guarded",
+  "note": ""
+ },
+ {
+  "id": "R-06",
+  "title": "Extraction values invented when missing",
+  "status": "guarded",
+  "note": ""
+ },
+ {
+  "id": "R-07",
+  "title": "Conflicting values silently resolved",
+  "status": "open",
+  "note": "Extraction keeps the first value found in reading order (merge_fields)."
+ },
+ {
+  "id": "R-08",
+  "title": "Chunk identity lost across processing windows",
+  "status": "guarded",
+  "note": ""
+ },
+ {
+  "id": "R-09",
+  "title": "Cross-tenant retrieval",
+  "status": "guarded",
+  "note": ""
+ },
+ {
+  "id": "R-10",
+  "title": "Incorrect BYOK credential selection",
+  "status": "guarded",
+  "note": ""
+ },
+ {
+  "id": "R-11",
+  "title": "Background tasks losing tenant context",
+  "status": "guarded",
+  "note": ""
+ },
+ {
+  "id": "R-12",
+  "title": "Prompt injection overriding document-grounding instructions",
+  "status": "guarded",
+  "note": ""
+ }
+]

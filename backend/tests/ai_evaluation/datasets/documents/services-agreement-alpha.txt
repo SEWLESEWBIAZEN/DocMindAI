@@ -1,0 +1,31 @@
+ALPHA SERVICES AGREEMENT
+
+This Services Agreement is made between Nile Data Systems PLC (the Provider) and Tana Retail Share Company (the Client).
+
+Effective Date: 1 March 2026.
+
+1. Term
+
+The initial term of this agreement is 24 months from the Effective Date. After the initial term, the agreement renews automatically for successive periods of 12 months unless either party gives written notice of non-renewal at least 90 days before the end of the current term.
+
+The Provider will assign a named account manager to the Client within ten business days of the Effective Date.
+=== page ===
+2. Fees and Payment
+
+The Client shall pay a monthly service fee of ETB 180,000. Invoices are issued on the first business day of each month. Payment is due within 30 days of the invoice date. Late payments accrue interest of 1.5 percent per month.
+
+3. Service Levels
+
+The Provider guarantees 99.5 percent monthly availability of the hosted platform. If availability falls below that level, the Client receives a service credit of 5 percent of the monthly fee for each full percentage point below the target.
+=== page ===
+4. Liability
+
+The total liability of either party under this agreement is capped at ETB 2,000,000.
+
+5. Termination
+
+Either party may terminate this agreement for material breach on 30 days written notice if the breach is not remedied within that period.
+
+6. Confidentiality
+
+Each party shall keep the other party's confidential information secret during the term and for five years after termination.
