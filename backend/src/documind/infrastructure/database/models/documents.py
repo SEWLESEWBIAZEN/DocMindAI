@@ -15,6 +15,7 @@ from sqlalchemy import (
     BigInteger,
     CheckConstraint,
     DateTime,
+    Float,
     ForeignKey,
     ForeignKeyConstraint,
     Index,
@@ -33,6 +34,11 @@ from documind.infrastructure.database.base import Base
 TZ = DateTime(timezone=True)
 _STATUSES = "'pending', 'processing', 'ready', 'failed'"
 _FORMATS = "'pdf', 'docx', 'txt', 'markdown'"
+# ADR 0042: what a document is for as a knowledge source (not who may read it).
+_ROLES = (
+    "'user_profile', 'reference_material', 'organization_knowledge', 'business_document', "
+    "'legal_document', 'technical_document', 'policy_document', 'other'"
+)
 
 
 class Document(Base):
@@ -42,6 +48,13 @@ class Document(Base):
         CheckConstraint(f"status IN ({_STATUSES})", name="status_valid"),
         CheckConstraint(f"format IN ({_FORMATS})", name="format_valid"),
         CheckConstraint("size_bytes > 0", name="size_positive"),
+        CheckConstraint(
+            f"knowledge_role IS NULL OR knowledge_role IN ({_ROLES})", name="knowledge_role_valid"
+        ),
+        CheckConstraint(
+            "knowledge_role_source IS NULL OR knowledge_role_source IN ('auto', 'user')",
+            name="knowledge_role_source_valid",
+        ),
         # The same content can't be uploaded twice into one workspace.
         Index(
             "uq_documents_workspace_id_checksum_sha256",
@@ -51,6 +64,7 @@ class Document(Base):
         ),
         Index("ix_documents_workspace_id_created_at", "workspace_id", "created_at"),
         Index("ix_documents_workspace_id_status", "workspace_id", "status"),
+        Index("ix_documents_workspace_id_profile_user_id", "workspace_id", "profile_user_id"),
     )
 
     id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
@@ -87,6 +101,16 @@ class Document(Base):
     )
     extracted_metadata: Mapped[dict[str, str]] = mapped_column(
         JSONB, default=dict, server_default=text("'{}'::jsonb")
+    )
+    # Knowledge role (ADR 0042): retrieval/prompting metadata, never authorization.
+    # NULL = not classified yet. "user" roles are set by a person and win over "auto".
+    knowledge_role: Mapped[str | None] = mapped_column(String(32))
+    knowledge_role_source: Mapped[str | None] = mapped_column(String(8))
+    knowledge_role_confidence: Mapped[float | None] = mapped_column(Float)
+    # The user this document describes, set only by that user ("this is my CV").
+    # Never inferred: other members' CVs are never treated as the asker's profile.
+    profile_user_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("users.id", ondelete="SET NULL")
     )
     created_at: Mapped[datetime] = mapped_column(TZ, server_default=func.now())
     updated_at: Mapped[datetime] = mapped_column(TZ, server_default=func.now(), onupdate=func.now())

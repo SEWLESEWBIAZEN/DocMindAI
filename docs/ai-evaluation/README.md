@@ -83,6 +83,12 @@ Every check has a kind:
 
 - **structural** (citation IDs exist, markers resolve, schema valid, run completed,
   partial summaries flagged, routing) — asserted in every profile;
+- **personalized** (ADR 0042: the asker's own profile + reference material) — the
+  context checks (whose profile, which reference, exclusions, fact statuses,
+  conflicts, citation validity and support) are asserted in every profile; whether
+  the written answer uses the profile and avoids invented personal details is a
+  quality check (full profile). Details and measurements:
+  `personalized-knowledge-synthesis.md`;
 - **security** (isolation, BYOK, injection, authorization) — asserted in every
   profile; any failure on a critical case is a critical security failure;
 - **quality** (facts correct, citation support, abstention, extraction accuracy,

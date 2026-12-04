@@ -23,6 +23,8 @@ def retrieval_service(session: AsyncSession, s: Settings, ai: WorkspaceAI) -> Re
             min_similarity=s.retrieval_min_score,
             hybrid=s.retrieval_hybrid,
             ef_search=s.retrieval_ef_search,
+            profile_k=s.retrieval_profile_top_k,
+            reference_k=s.retrieval_reference_top_k,
         ),
     )
 
@@ -44,6 +46,9 @@ def rag_orchestrator(retrieval: RetrievalService, s: Settings, ai: WorkspaceAI) 
             history_max_turns=s.conversation_history_turns,
             history_max_tokens=s.conversation_history_max_tokens,
             web_search_max_results=s.web_search_max_results,
+            profile_share=s.rag_profile_context_share,
+            reference_share=s.rag_reference_context_share,
+            trace_debug=s.rag_trace_debug,
         ),
         condenser=QueryCondenser(
             ai.llm, enabled=s.conversation_condense_followups, temperature=s.llm_temperature

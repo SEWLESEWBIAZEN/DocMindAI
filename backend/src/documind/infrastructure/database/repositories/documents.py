@@ -16,6 +16,7 @@ from documind.infrastructure.database.models import (
     Document,
     DocumentCollection,
     DocumentCollectionItem,
+    DocumentPage,
     DocumentVersion,
 )
 from documind.infrastructure.database.repositories.visibility import (
@@ -67,6 +68,24 @@ class DocumentRepository:
 
     def add(self, *objects: Document | DocumentVersion | DocumentCollectionItem) -> None:
         self._s.add_all(objects)
+
+    async def text_sample(self, document_id: uuid.UUID, max_chars: int) -> str:
+        """The opening text of a document's current version (for classification)."""
+        stmt = (
+            select(DocumentPage.text)
+            .join(Document, Document.current_version_id == DocumentPage.document_version_id)
+            .where(Document.id == document_id, DocumentPage.document_id == document_id)
+            .order_by(DocumentPage.position)
+            .limit(50)
+        )
+        out: list[str] = []
+        size = 0
+        for text in (await self._s.execute(stmt)).scalars():
+            out.append(text)
+            size += len(text)
+            if size >= max_chars:
+                break
+        return "\n".join(out)[:max_chars]
 
     async def get(
         self,

@@ -27,6 +27,7 @@ from documind.api.schemas.documents import (
     DocumentResponse,
     DocumentVersionResponse,
     DownloadUrlResponse,
+    KnowledgeRoleRequest,
     PageListResponse,
     PageResponse,
     ProcessingJobResponse,
@@ -163,6 +164,54 @@ async def rename_document(
     freshness: IndexFreshnessDep,
 ) -> DocumentResponse:
     return await _checked(await documents.rename(ctx, document_id, body.title), ctx, freshness)
+
+
+@router.put(
+    "/documents/{document_id}/knowledge-role",
+    response_model=DocumentResponse,
+    summary="Set how answers use a document (or null for automatic). Not access control.",
+)
+async def set_knowledge_role(
+    document_id: uuid.UUID,
+    body: KnowledgeRoleRequest,
+    ctx: WorkspaceCtx,
+    documents: DocumentServiceDep,
+    freshness: IndexFreshnessDep,
+) -> DocumentResponse:
+    info = await documents.set_knowledge_role(ctx, document_id, body.role)
+    return await _checked(info, ctx, freshness)
+
+
+@router.put(
+    "/documents/{document_id}/profile",
+    response_model=DocumentResponse,
+    summary="Mark a document (your CV or bio) as your own profile for personalized answers",
+    description=(
+        "Only for documents you uploaded or may edit. 409 `profile_designated_by_other` if "
+        "another member marked it. Grants no access to anyone."
+    ),
+)
+async def designate_profile(
+    document_id: uuid.UUID,
+    ctx: WorkspaceCtx,
+    documents: DocumentServiceDep,
+    freshness: IndexFreshnessDep,
+) -> DocumentResponse:
+    return await _checked(await documents.designate_profile(ctx, document_id), ctx, freshness)
+
+
+@router.delete(
+    "/documents/{document_id}/profile",
+    response_model=DocumentResponse,
+    summary="Unmark a profile (your own; admins: anyone's)",
+)
+async def clear_profile(
+    document_id: uuid.UUID,
+    ctx: WorkspaceCtx,
+    documents: DocumentServiceDep,
+    freshness: IndexFreshnessDep,
+) -> DocumentResponse:
+    return await _checked(await documents.clear_profile(ctx, document_id), ctx, freshness)
 
 
 @router.post(

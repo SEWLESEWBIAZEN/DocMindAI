@@ -4,12 +4,13 @@ from __future__ import annotations
 
 import uuid
 from datetime import datetime
-from typing import Any
+from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
 from documind.domain.documents.files import DocumentFormat
 from documind.domain.documents.status import DocumentStatus
+from documind.domain.rag.knowledge import KnowledgeRole
 
 
 class DocumentResponse(BaseModel):
@@ -43,6 +44,26 @@ class DocumentResponse(BaseModel):
             "so search by meaning can't find it until it is re-indexed (reprocessed)."
         ),
     )
+    knowledge_role: KnowledgeRole | None = Field(
+        default=None,
+        description=(
+            "How answers use this document (a profile describes a person, reference material "
+            "supplies principles, ...). Never affects who can read it."
+        ),
+    )
+    knowledge_role_source: Literal["auto", "user"] | None = Field(
+        default=None, description="`auto`: classified at processing; `user`: set by a person."
+    )
+    knowledge_role_confidence: float | None = None
+    knowledge_role_needs_review: bool = Field(
+        default=False, description="Automatic role with low confidence; worth checking."
+    )
+    profile_owner: Literal["me", "other"] | None = Field(
+        default=None,
+        description=(
+            "`me`: you marked this as your own profile; `other`: another member did; null: nobody."
+        ),
+    )
 
 
 class DocumentPageResponse(BaseModel):
@@ -73,6 +94,13 @@ class DownloadUrlResponse(BaseModel):
     url: str
     expires_in: int
     filename: str
+
+
+class KnowledgeRoleRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    role: KnowledgeRole | None = Field(
+        description="The role to set, or null to return to automatic classification."
+    )
 
 
 class RenameDocumentRequest(BaseModel):

@@ -4,18 +4,21 @@ from __future__ import annotations
 
 import uuid
 from collections.abc import Sequence
-from dataclasses import dataclass, replace
+from dataclasses import dataclass, field, replace
 from typing import Literal
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from documind.application.ports import EmbeddingProvider
+from documind.application.rag.knowledge_sources import ProfileResolution, resolve_profile
 from documind.domain.errors import NotFoundError, ServiceUnavailableError, ValidationFailedError
 from documind.domain.identity.permissions import Permission
 from documind.domain.identity.policies import WorkspaceContext
 from documind.domain.processing.errors import ProcessingError, ProviderAccessError
 from documind.domain.rag.coverage import COVERAGE_DOCUMENT_LIMIT, diversify_chunks
 from documind.domain.rag.fusion import reciprocal_rank_fusion
+from documind.domain.rag.intent import KnowledgeNeed, QueryPlan
+from documind.domain.rag.knowledge import KnowledgeRole
 from documind.domain.rag.models import LibraryDocument, RetrievedChunk
 from documind.infrastructure.database.repositories.retrieval import (
     RetrievalRepository,
@@ -37,6 +40,9 @@ class RetrievalOptions:
     min_similarity: float
     hybrid: bool
     ef_search: int
+    #: ADR 0042: passages per knowledge category for source-aware questions.
+    profile_k: int = 4
+    reference_k: int = 6
 
 
 @dataclass(frozen=True, slots=True)
@@ -97,6 +103,19 @@ class RetrievalResult:
     #: Newest documents in scope, with upload dates ("which did I upload last?").
     library: tuple[LibraryDocument, ...] = ()
     library_total: int = 0
+    #: ADR 0042: for questions that need the asker's profile and supporting material,
+    #: the passages of each category (``chunks`` is their concatenation).
+    lanes: KnowledgeLanes | None = None
+
+
+@dataclass(frozen=True, slots=True)
+class KnowledgeLanes:
+    profile: ProfileResolution
+    profile_chunks: tuple[RetrievedChunk, ...] = ()
+    reference_chunks: tuple[RetrievedChunk, ...] = ()
+    other_chunks: tuple[RetrievedChunk, ...] = ()
+    #: Knowledge role of every document that supplied a passage.
+    roles: dict[uuid.UUID, str | None] = field(default_factory=dict)
 
 
 def fuse(
@@ -194,6 +213,7 @@ class RetrievalService:
         document_ids: Sequence[uuid.UUID] | None = None,
         collection_ids: Sequence[uuid.UUID] | None = None,
         cover_all_documents: bool = False,
+        plan: QueryPlan | None = None,
     ) -> RetrievalResult:
         ctx.require(Permission.DOCUMENTS_READ)
         query = " ".join(query.split())
@@ -219,6 +239,10 @@ class RetrievalService:
                 code="embedding_unavailable",
             ) from exc
         candidates = max(opts.candidates, k)
+        if plan is not None and plan.personal and not cover_all_documents:
+            return await self._retrieve_lanes(
+                ctx, scope, warnings, query, batch.vectors[0], batch.input_tokens, plan
+            )
         vector_hits = await self._repo.vector_search(
             scope,
             batch.vectors[0],
@@ -300,3 +324,161 @@ class RetrievalService:
         covered = diversify_chunks(ranked, document_ids=doc_ids, max_chunks=budget)
         scoped = tuple(ScopedDocument(d.id, d.title) for d in inventory)
         return covered, scoped, warnings
+
+    # ------------------------------------------------------------- ADR 0042
+
+    async def _search(
+        self, scope: SearchScope, query: str, vector: Sequence[float], *, limit: int
+    ) -> list[RetrievedChunk]:
+        """Vector (and keyword) search within ``scope``, fused, best first."""
+        if limit <= 0 or scope.empty:
+            return []
+        opts = self._options
+        candidates = max(opts.candidates, limit)
+        vector_hits = await self._repo.vector_search(
+            scope,
+            vector,
+            embedding_model=self._embedder.model,
+            limit=candidates,
+            min_similarity=opts.min_similarity,
+            ef_search=opts.ef_search,
+        )
+        if not opts.hybrid:
+            return vector_hits[:limit]
+        keyword_hits = await self._repo.keyword_search(scope, query, limit=candidates)
+        return fuse(vector_hits, keyword_hits, top_k=limit)
+
+    async def _retrieve_lanes(
+        self,
+        ctx: WorkspaceContext,
+        scope: SearchScope,
+        warnings: list[SearchWarning],
+        query: str,
+        vector: Sequence[float],
+        query_tokens: int,
+        plan: QueryPlan,
+    ) -> RetrievalResult:
+        """Retrieve each knowledge category separately, with its own quota.
+
+        One global top-k lets the most numerous kind of passage (a book's) take every
+        slot. Here the asker's profile and the supporting material are searched
+        independently, each in a scope that is the request's scope (workspace,
+        visibility, selection) narrowed further, never widened.
+        """
+        opts = self._options
+        mode: RetrievalMode = "hybrid" if opts.hybrid else "vector"
+        docs = await self._repo.knowledge_documents(scope)
+        roles = {d.id: d.knowledge_role for d in docs}
+        viewer = viewer_of(ctx)
+
+        async def opening(document_id: uuid.UUID) -> str:
+            return await self._repo.first_chunk_text(ctx.workspace_id, document_id, viewer=viewer)
+
+        resolution = await resolve_profile(
+            ctx, docs, stated_name=plan.stated_name, opening_text=opening
+        )
+        profile_chunks: list[RetrievedChunk] = []
+        if KnowledgeNeed.USER_PROFILE in plan.needs and resolution.document_ids:
+            ids = frozenset(resolution.document_ids)
+            profile_scope = scope.only(ids)
+            # Facets every profile has, so education and skills are found even when the
+            # question is about something else ("how do I become successful?").
+            facets = f"{query} experience education skills projects goals summary"
+            hits = await self._search(profile_scope, facets, vector, limit=opts.profile_k)
+            # A profile is the asker's own, usually short, document: besides the ranked
+            # hits, take its opening chunks in order (header: who, current role; then
+            # experience). Ranking alone can miss whole sections of a CV. The section's
+            # token budget still bounds what reaches the model.
+            heads: list[RetrievedChunk] = []
+            rest: list[RetrievedChunk] = []
+            for doc_id in resolution.document_ids:
+                leading = await self._repo.document_chunks(
+                    ctx.workspace_id,
+                    doc_id,
+                    page_start=None,
+                    page_end=None,
+                    limit=opts.profile_k,
+                    viewer=viewer,
+                )
+                heads.extend(leading[:1])
+                rest.extend(leading[1:])
+            seen: set[uuid.UUID] = set()
+            for chunk in [*heads, *hits, *rest]:
+                if chunk.chunk_id not in seen:
+                    seen.add(chunk.chunk_id)
+                    profile_chunks.append(chunk)
+            if not profile_chunks:
+                warnings.append(
+                    SearchWarning(
+                        "profile_empty",
+                        "Your profile document has no searchable text yet.",
+                    )
+                )
+        if resolution.status == "probable":
+            warnings.append(
+                SearchWarning(
+                    "profile_unconfirmed",
+                    f"Assumed '{resolution.titles[0]}' describes you. Mark it as your profile "
+                    "to confirm, or mark the right one.",
+                    resolution.document_ids[0],
+                )
+            )
+        elif resolution.status in ("missing", "ambiguous") and (
+            KnowledgeNeed.USER_PROFILE in plan.needs
+        ):
+            warnings.append(
+                SearchWarning(
+                    f"profile_{resolution.status}",
+                    "No document is marked as your profile, so the answer can't use your "
+                    "background. Upload your CV and mark it as your profile."
+                    if resolution.status == "missing"
+                    else "Several profile documents are available and none is marked as yours. "
+                    "Mark your own CV as your profile.",
+                )
+            )
+
+        reference_chunks: list[RetrievedChunk] = []
+        other_chunks: list[RetrievedChunk] = []
+        if (
+            KnowledgeNeed.REFERENCE_MATERIAL in plan.needs
+            or KnowledgeNeed.DOCUMENT_CONTENT in plan.needs
+        ):
+            support_scope = scope.without(resolution.excluded | frozenset(resolution.document_ids))
+            hits = await self._search(support_scope, query, vector, limit=opts.reference_k)
+            for chunk in hits:
+                role = roles.get(chunk.document_id)
+                if role == KnowledgeRole.REFERENCE_MATERIAL.value or role is None:
+                    reference_chunks.append(chunk)
+                else:
+                    other_chunks.append(chunk)
+            if KnowledgeNeed.REFERENCE_MATERIAL in plan.needs and not hits:
+                warnings.append(
+                    SearchWarning(
+                        "reference_missing",
+                        "No other document had material relevant to this question.",
+                    )
+                )
+        stale, titles = await self._repo.stale_documents(scope, self._embedder.model)
+        if stale:
+            warnings.append(reindex_warning(stale, titles, mode=mode))
+        library, library_total = await self._repo.recent_documents(
+            scope, asker=ctx.user_id, limit=LIBRARY_LIMIT
+        )
+        lanes = KnowledgeLanes(
+            profile=resolution,
+            profile_chunks=tuple(profile_chunks),
+            reference_chunks=tuple(reference_chunks),
+            other_chunks=tuple(other_chunks),
+            roles=roles,
+        )
+        return RetrievalResult(
+            [*profile_chunks, *reference_chunks, *other_chunks],
+            warnings,
+            mode,
+            self._embedder.model,
+            query_tokens,
+            (),
+            tuple(library),
+            library_total,
+            lanes,
+        )

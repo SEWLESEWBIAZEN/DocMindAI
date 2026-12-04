@@ -20,7 +20,7 @@ def dataset():  # type: ignore[no-untyped-def]
 
 
 def test_loads_with_minimum_counts(dataset) -> None:  # type: ignore[no-untyped-def]
-    assert dataset.version == "1.0.0"
+    assert dataset.version == "1.1.0"
     for category in CATEGORIES:
         assert len(dataset.category(category)) >= dataset.minimum_counts[category], category
 
