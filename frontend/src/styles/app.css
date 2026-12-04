@@ -2635,10 +2635,17 @@ mark.cite-highlight {
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 230px), 1fr));
   width: 100%;
   max-width: 640px;
-  margin-top: 8px;
+  margin: 8px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.suggestions > li {
+  display: flex;
 }
 
 .suggestion {
+  width: 100%;
   border: 1px solid var(--color-border);
   border-radius: 12px;
   background: var(--color-surface);
