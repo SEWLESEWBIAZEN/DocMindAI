@@ -156,7 +156,9 @@ def _pooled(pool: Iterable[CategorySummary], name: str) -> float | None:
 def critical_security_failures(results: Iterable[CaseResult]) -> list[str]:
     out = []
     for r in results:
-        if r.outcome == Outcome.ERROR and r.category == "security" and r.severity == "critical":
+        # A critical memory-privacy case that could not run is as bad as a failed one.
+        security_like = r.category in ("security", "learning")
+        if r.outcome == Outcome.ERROR and security_like and r.severity == "critical":
             out.append(f"{r.case_id}: evaluation error ({r.error})")
             continue
         for check in r.checks:
@@ -174,8 +176,11 @@ def evaluate_gates(
     out: list[GateResult] = []
     for spec in gates:
         if spec.metric == "critical_security_failures":
-            executed = cats.get("security")
-            if executed is None or executed.executed == 0:
+            # Security and memory-privacy suites both report critical failures here.
+            ran = sum(
+                c.executed for name in ("security", "learning") if (c := cats.get(name)) is not None
+            )
+            if ran == 0:
                 out.append(GateResult(spec, None, "no-data", "security suite not executed"))
                 continue
             status = "pass" if not critical_failures else "fail"

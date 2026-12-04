@@ -7,6 +7,7 @@ import re
 
 import pytest
 
+from tests.ai_evaluation.evaluators.learning import SCENARIOS as LEARNING_SCENARIOS
 from tests.ai_evaluation.evaluators.security import SCENARIOS
 from tests.ai_evaluation.framework.dataset_loader import DATASET_DIR, DatasetError, load_dataset
 from tests.ai_evaluation.framework.models import CATEGORIES
@@ -16,7 +17,9 @@ pytestmark = [pytest.mark.deterministic]
 
 @pytest.fixture(scope="module")
 def dataset():  # type: ignore[no-untyped-def]
-    return load_dataset(security_scenarios=frozenset(SCENARIOS))
+    return load_dataset(
+        security_scenarios=frozenset(SCENARIOS), learning_scenarios=frozenset(LEARNING_SCENARIOS)
+    )
 
 
 def test_loads_with_minimum_counts(dataset) -> None:  # type: ignore[no-untyped-def]
@@ -77,6 +80,21 @@ def test_critical_routing_case_present(dataset) -> None:  # type: ignore[no-unty
 def test_security_kinds_covered(dataset) -> None:  # type: ignore[no-untyped-def]
     kinds = {c.kind for c in dataset.category("security")}
     assert kinds == {"tenant_isolation", "byok", "prompt_injection", "authorization"}
+
+
+def test_learning_scenarios_all_run_and_privacy_is_critical(dataset) -> None:  # type: ignore[no-untyped-def]
+    cases = dataset.category("learning")
+    assert {c.scenario for c in cases} == set(LEARNING_SCENARIOS)
+    assert {c.kind for c in cases} == {
+        "personal_memory",
+        "workspace_knowledge",
+        "feedback",
+        "memory_privacy",
+        "memory_safety",
+    }
+    for c in cases:
+        if c.kind in ("memory_privacy", "memory_safety"):
+            assert c.severity == "critical", c.id
 
 
 def test_invalid_case_is_rejected(tmp_path) -> None:  # type: ignore[no-untyped-def]

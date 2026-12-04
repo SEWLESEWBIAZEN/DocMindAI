@@ -115,5 +115,35 @@
   "threshold": 1.0,
   "enforce": "always",
   "critical": true
+ },
+ {
+  "id": "memory-privacy",
+  "category": "learning",
+  "metric": "memory_privacy",
+  "threshold": 1.0,
+  "enforce": "always",
+  "critical": true
+ },
+ {
+  "id": "memory-safety",
+  "category": "learning",
+  "metric": "memory_safety",
+  "threshold": 1.0,
+  "enforce": "always",
+  "critical": true
+ },
+ {
+  "id": "memory-behavior",
+  "category": "learning",
+  "metric": "memory_behavior",
+  "threshold": 1.0,
+  "enforce": "always"
+ },
+ {
+  "id": "feedback-loop",
+  "category": "learning",
+  "metric": "feedback_loop",
+  "threshold": 1.0,
+  "enforce": "always"
  }
 ]

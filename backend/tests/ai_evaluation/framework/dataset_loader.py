@@ -24,6 +24,7 @@ from tests.ai_evaluation.framework.models import (
     DocumentSpec,
     ExtractionCase,
     GateSpec,
+    LearningCase,
     RagCase,
     Regression,
     RoutingCase,
@@ -42,6 +43,7 @@ _CASE_TYPES: dict[str, type[AnyCase]] = {
     "summarization": SummaryCase,
     "routing": RoutingCase,
     "security": SecurityCase,
+    "learning": LearningCase,
 }
 
 
@@ -99,10 +101,13 @@ def _jsonl(path: Path, problems: list[str]) -> list[dict[str, Any]]:
 
 
 def load_dataset(
-    root: Path = DATASET_DIR, *, security_scenarios: frozenset[str] | None = None
+    root: Path = DATASET_DIR,
+    *,
+    security_scenarios: frozenset[str] | None = None,
+    learning_scenarios: frozenset[str] | None = None,
 ) -> Dataset:
-    """Load ``manifest.json`` under ``root``. ``security_scenarios``: the names the
-    security evaluator implements (validated when given)."""
+    """Load ``manifest.json`` under ``root``. ``security_scenarios`` and
+    ``learning_scenarios``: the names those evaluators implement (validated when given)."""
     problems: list[str] = []
     manifest = json.loads((root / "manifest.json").read_text(encoding="utf-8"))
     documents: dict[str, DocumentSpec] = {}
@@ -183,7 +188,9 @@ def load_dataset(
             if case.id in seen:
                 problems.append(f"case id {case.id!r} is used twice")
             seen.add(case.id)
-            problems += _references(case, documents, schemas, regressions, security_scenarios)
+            problems += _references(
+                case, documents, schemas, regressions, security_scenarios, learning_scenarios
+            )
             if isinstance(case, RoutingCase):
                 listed = (*case.expected.must_list, *case.expected.must_not_list)
                 problems += [
@@ -225,6 +232,7 @@ def _references(
     schemas: dict[str, SchemaSpec],
     regressions: dict[str, Regression],
     scenarios: frozenset[str] | None,
+    learning_scenarios: frozenset[str] | None = None,
 ) -> list[str]:
     out = [f"{case.id}: unknown document {d!r}" for d in case.documents if d not in documents]
     out += [
@@ -258,6 +266,12 @@ def _references(
             out += [f"{case.id}: {k!r} isn't a field of {schema.id}" for k in given - keys]
     if isinstance(case, SecurityCase) and scenarios is not None and case.scenario not in scenarios:
         out.append(f"{case.id}: no executable scenario named {case.scenario!r}")
+    if (
+        isinstance(case, LearningCase)
+        and learning_scenarios is not None
+        and case.scenario not in learning_scenarios
+    ):
+        out.append(f"{case.id}: no executable learning scenario named {case.scenario!r}")
     if not case.documents and case.category in ("extraction", "comparison", "summarization"):
         out.append(f"{case.id}: needs at least one document")
     return out

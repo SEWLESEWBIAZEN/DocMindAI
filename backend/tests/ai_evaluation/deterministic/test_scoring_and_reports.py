@@ -121,3 +121,32 @@ def test_reports_redact_secrets(tmp_path) -> None:  # type: ignore[no-untyped-de
     assert json.loads(paths[0].read_text())["summary"]["executed"] == 1
     with pytest.raises(reporting.SecretLeakError):
         reporting.REDACTOR.assert_clean(f"leaked {secret}")
+
+
+def test_a_memory_privacy_failure_fails_the_critical_gate_on_its_own() -> None:
+    from tests.ai_evaluation.framework import scoring
+    from tests.ai_evaluation.framework.models import CaseResult, Check, GateSpec, Outcome
+
+    leaked = CaseResult(
+        case_id="learn-personal-private",
+        category="learning",
+        severity="critical",
+        description="private",
+        tags=[],
+        regressions=[],
+        expected={},
+    )
+    leaked.checks = [Check("not_reachable_by_admins", "memory_privacy", "security", 0, 1, "read")]
+    leaked.asserted_kinds = ["structural", "security"]
+    leaked.settle()
+    assert leaked.outcome == Outcome.FAILED
+    gate = GateSpec(
+        id="critical-security",
+        category="security",
+        metric="critical_security_failures",
+        threshold=1.0,
+        critical=True,
+    )
+    card = scoring.scorecard([leaked], [gate], "offline")
+    assert card.critical_security_failures
+    assert card.gates[0].status == "fail"
