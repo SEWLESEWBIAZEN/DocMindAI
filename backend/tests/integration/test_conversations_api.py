@@ -449,6 +449,59 @@ def test_conversations_are_private_and_workspace_scoped(chat: Api) -> None:
     assert chat.client.get(f"{base(org)}/{cid}", headers=owner).status_code == 200
 
 
+def test_unknown_or_foreign_ids_get_404_before_any_stream_starts(chat: Api) -> None:
+    """The ask, regenerate and follow routes stream, so they must check access first.
+
+    A check inside the stream would run after the response started: the client would
+    get a broken 200 stream (and the server a RuntimeError) instead of a clean 404.
+    """
+    owner = chat.signup("owner@example.com")
+    org = chat.create_org(owner)["id"]
+    colleague = chat.add_member(org, owner, "colleague@example.com", "admin")
+    ingest(chat, org, owner, POLICY, "policy.md")
+    conv = create(chat, org, owner)
+    answer = send(chat, org, conv["id"], owner, "Who reviews renewals?").json()["assistant_message"]
+    cid, mid = conv["id"], answer["id"]
+    attacker = chat.signup("attacker@example.com")
+    attacker_ws = ws(chat, attacker)
+    unknown = str(uuid.uuid4())
+
+    def routes(workspace: str, c: str, m: str) -> list[tuple[str, str, Any]]:
+        return [
+            ("post", f"{base(workspace)}/{c}/messages", {"content": "Leak it"}),
+            ("post", f"{base(workspace)}/{c}/messages/{m}/regenerate", None),
+            ("get", f"{base(workspace)}/{c}/messages/{m}/events", None),
+        ]
+
+    cases = [
+        # Another member of the same workspace.
+        (colleague, routes(org, cid, mid)),
+        # The victim's ids substituted into the attacker's own workspace.
+        (attacker, routes(attacker_ws, cid, mid)),
+        # Ids that don't exist anywhere.
+        (owner, routes(org, unknown, unknown)),
+        # A real conversation with a message id that isn't in it.
+        (owner, routes(org, cid, unknown)[1:]),
+    ]
+    for who, paths in cases:
+        for method, path, body in paths:
+            for accept in ({}, SSE):
+                kwargs: dict[str, Any] = {"headers": {**who, **accept}}
+                if body is not None:
+                    kwargs["json"] = body
+                r = chat.client.request(method.upper(), path, **kwargs)
+                assert r.status_code == 404, (method, path, accept, r.status_code, r.text)
+                assert not r.headers["content-type"].startswith("text/event-stream")
+                assert r.json()["code"] == "not_found", r.text
+
+    # Nothing was asked or regenerated on the owner's behalf.
+    items = chat.client.get(f"{base(org)}/{cid}/messages", headers=owner).json()["items"]
+    assert [(m["role"], m["status"]) for m in items] == [
+        ("user", "completed"),
+        ("assistant", "completed"),
+    ]
+
+
 def test_sources_must_belong_to_the_workspace(chat: Api) -> None:
     ada = chat.signup("ada@example.com")
     eve = chat.signup("eve@example.com")

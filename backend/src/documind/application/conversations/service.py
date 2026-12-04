@@ -527,13 +527,16 @@ class ConversationService:
         Generation is not tied to this iterator: closing it does not cancel the job.
         Only ``cancel`` stops generation. Events are polled from the database so any
         API worker can serve the stream.
+
+        Access is checked here, before the iterator is returned, so an unknown or
+        foreign id raises ``NotFoundError`` while the route can still answer 404.
+        Checking inside the iterator would run only after the SSE response started.
         """
         conversation = await self._require(ctx, conversation_id)
         message = await self._messages.get(ctx.workspace_id, conversation.id, message_id)
         if message is None or message.role != "assistant":
             raise NotFoundError("Message not found.")
-        async for event in self._poll_until_done(message.id, initial=message_info(message)):
-            yield event
+        return self._poll_until_done(message.id, initial=message_info(message))
 
     async def _poll_until_done(
         self, message_id: uuid.UUID, *, initial: MessageInfo
