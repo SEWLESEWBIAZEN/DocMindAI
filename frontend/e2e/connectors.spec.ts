@@ -2,11 +2,11 @@
 import AxeBuilder from '@axe-core/playwright'
 import { expect, test } from '@playwright/test'
 
-import { registerAndSignIn, uniqueEmail } from './support.ts'
+import { registerAndSignIn, uniqueEmail, workspaceNavLink } from './support.ts'
 
 test('admins see how to set up Google Drive', async ({ page, baseURL }) => {
   await registerAndSignIn(page, baseURL ?? 'http://localhost:5173', 'Cora Connect', uniqueEmail('connect'))
-  await page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Connectors' }).click()
+  await (await workspaceNavLink(page, 'Connectors')).click()
   await expect(page.getByRole('heading', { level: 1, name: 'Connectors' })).toBeVisible()
   await expect(page.getByText("Google Drive isn't set up on this server yet.")).toBeVisible()
   await expect(page.getByText('/api/v1/connectors/google-drive/callback')).toBeVisible()

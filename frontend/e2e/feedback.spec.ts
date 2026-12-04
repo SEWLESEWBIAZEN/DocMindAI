@@ -5,7 +5,7 @@
 import AxeBuilder from '@axe-core/playwright'
 import { expect, test, type Page } from '@playwright/test'
 
-import { registerAndSignIn, uniqueEmail } from './support.ts'
+import { registerAndSignIn, uniqueEmail, workspaceNavLink } from './support.ts'
 
 async function accessible(page: Page) {
   const results = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21aa', 'wcag22aa']).analyze()
@@ -53,7 +53,7 @@ test('rate answers and see the summary', async ({ page, baseURL }) => {
     'true',
   )
 
-  await nav.getByRole('link', { name: 'Answer quality' }).click()
+  await (await workspaceNavLink(page, 'Answer quality')).click()
   await expect(page.getByRole('heading', { level: 1, name: 'Answer quality' })).toBeVisible()
   const helpful = page.locator('.stat', { hasText: 'Rated helpful' })
   await expect(helpful).toContainText('0%')

@@ -5,7 +5,7 @@
 import AxeBuilder from '@axe-core/playwright'
 import { expect, test, type Page } from '@playwright/test'
 
-import { registerAndSignIn, uniqueEmail } from './support.ts'
+import { registerAndSignIn, uniqueEmail, workspaceNavLink } from './support.ts'
 
 async function accessible(page: Page) {
   const results = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21aa', 'wcag22aa']).analyze()
@@ -15,7 +15,7 @@ async function accessible(page: Page) {
 test('admins restrict a collection; organizations see SSO settings', async ({ page, baseURL }) => {
   await registerAndSignIn(page, baseURL ?? 'http://localhost:5173', 'Rae Restrict', uniqueEmail('access'))
   await page.goto('/app')
-  await page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Organizations' }).click()
+  await (await workspaceNavLink(page, 'Organizations')).click()
   await page.getByRole('button', { name: 'Create organization' }).click()
   await page.getByLabel('Name').fill('Acme Access')
   await page.getByRole('button', { name: 'Create organization' }).click()

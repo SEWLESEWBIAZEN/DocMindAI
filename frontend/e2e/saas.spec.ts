@@ -1,7 +1,7 @@
 import AxeBuilder from '@axe-core/playwright'
 import { expect, test, type Page } from '@playwright/test'
 
-import { registerAndSignIn, uniqueEmail } from './support.ts'
+import { registerAndSignIn, uniqueEmail, workspaceNavLink } from './support.ts'
 
 async function expectAccessible(page: Page, label: string) {
   const results = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa']).analyze()
@@ -17,14 +17,14 @@ test('plan, AI providers and infrastructure settings (Phase 8)', async ({ page, 
   await registerAndSignIn(page, base, 'Petra Planner', uniqueEmail('planner'))
 
   // Usage: plan and quotas.
-  await page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Usage' }).click()
+  await (await workspaceNavLink(page, 'Usage')).click()
   await expect(page.getByRole('heading', { name: 'Free plan' })).toBeVisible()
   await expect(page.getByText('AI answer tokens')).toBeVisible()
   await expect(page.getByRole('meter').first()).toBeVisible()
   await expectAccessible(page, 'usage with plan')
 
   // AI providers: platform key in use; a key is never shown back.
-  await page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'AI providers' }).click()
+  await (await workspaceNavLink(page, 'AI providers')).click()
   await expect(page.getByRole('heading', { level: 1, name: 'AI providers' })).toBeVisible()
   await expect(page.getByRole('heading', { name: 'Which key each feature uses' })).toBeVisible()
   await expect(page.getByText("DocuMind's key").first()).toBeVisible()
@@ -42,7 +42,7 @@ test('plan, AI providers and infrastructure settings (Phase 8)', async ({ page, 
   await page.getByLabel('Organization name').fill('Infra Org')
   await page.getByRole('button', { name: 'Create organization' }).last().click()
   await expect(page.getByRole('heading', { level: 1, name: 'Members' })).toBeVisible()
-  await page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Infrastructure' }).click()
+  await (await workspaceNavLink(page, 'Infrastructure')).click()
   await expect(page.getByRole('heading', { name: 'Current infrastructure' })).toBeVisible()
   await expect(page.getByText('DocuMind defaults')).toBeVisible()
   await expect(page.getByRole('radio', { name: /Your own PostgreSQL/ })).toBeDisabled() // not in the Free plan

@@ -164,12 +164,17 @@ interface NavGroup {
 
 const GROUPS_KEY = 'documind.sidebar.closedGroups'
 
+/** Settings are visited less often, so that group starts closed; everything else starts open. */
+const CLOSED_BY_DEFAULT = ['admin']
+
 function readClosedGroups(): string[] {
   try {
-    const value: unknown = JSON.parse(window.localStorage.getItem(GROUPS_KEY) ?? '[]')
+    const stored = window.localStorage.getItem(GROUPS_KEY)
+    if (stored === null) return CLOSED_BY_DEFAULT
+    const value: unknown = JSON.parse(stored)
     return Array.isArray(value) ? value.filter((v): v is string => typeof v === 'string') : []
   } catch {
-    return []
+    return CLOSED_BY_DEFAULT
   }
 }
 

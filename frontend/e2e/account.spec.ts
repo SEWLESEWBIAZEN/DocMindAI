@@ -5,7 +5,7 @@
 import AxeBuilder from '@axe-core/playwright'
 import { expect, test, type Page } from '@playwright/test'
 
-import { linkFromEmail, local, PASSWORD, registerAndSignIn, totp, uniqueEmail } from './support.ts'
+import { linkFromEmail, local, PASSWORD, registerAndSignIn, totp, uniqueEmail, workspaceNavLink } from './support.ts'
 
 async function accessible(page: Page) {
   const results = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21aa', 'wcag22aa']).analyze()
@@ -81,7 +81,7 @@ test('owners delete an organization with their 2FA code', async ({ page, baseURL
   await page.getByRole('button', { name: 'Turn on 2FA' }).click()
   await page.getByRole('button', { name: "I've saved them" }).click()
 
-  await page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Settings' }).click()
+  await (await workspaceNavLink(page, 'Settings')).click()
   const danger = page.getByRole('region', { name: 'Delete organization' })
   await danger.getByRole('button', { name: 'Delete Doomed Org' }).click()
   const dialog = page.getByRole('dialog', { name: 'Delete Doomed Org?' })
