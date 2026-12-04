@@ -54,6 +54,7 @@ import { isNearBottom } from './scroll'
 import { SourcePreview } from './SourcePreview'
 
 const MAX_CHARS = 2000
+const COMPOSER_MAX_HEIGHT = 200
 /** If the server hasn't confirmed a question this long after Stop, drop the connection. */
 const STOP_FALLBACK_MS = 8000
 
@@ -240,9 +241,42 @@ export function ChatPage() {
       setShowJump(false)
     })
   }, [])
-  // Follow the conversation as it grows at the end, not when earlier messages load above.
-  const lastId = messages[messages.length - 1]?.id
-  useEffect(scrollToEnd, [lastId, live !== null, live?.text, scrollToEnd])
+
+  // Land at the latest message when opening a conversation.
+  useEffect(() => {
+    if (!activeId || history.isLoading) return
+    stickToBottom.current = true
+    setShowJump(false)
+    scrollToEnd(true)
+  }, [activeId, history.isLoading, scrollToEnd])
+
+  // Stick to bottom during streaming only when the user hasn't scrolled up.
+  useEffect(() => {
+    if (live === null) return
+    scrollToEnd(false)
+  }, [live?.text, live, scrollToEnd])
+
+  // Comfort pad under the last message; composer sits outside the scrollport.
+  useEffect(() => {
+    const form = composer.current
+    const node = scroller.current
+    if (!form || !node) return
+    const sync = () => {
+      // Extra room when the textarea grows so the jump control doesn't cover text.
+      const extra = Math.max(0, form.offsetHeight - 88)
+      node.style.setProperty('--composer-pad', `${24 + extra}px`)
+    }
+    sync()
+    const observer = new ResizeObserver(sync)
+    observer.observe(form)
+    return () => observer.disconnect()
+  }, [activeId, live])
+
+  const onScrollerScroll = () => {
+    updateJumpVisibility()
+  }
+
+  // Keep your place when earlier messages load above.
   useLayoutEffect(() => {
     const node = scroller.current
     if (keepFromBottom.current === null || !node) return
@@ -381,13 +415,32 @@ export function ChatPage() {
       }
       refreshLists()
       void queryClient.invalidateQueries({ queryKey: conversationKeys.detail(ws, conversationId) })
-      if (abort.signal.aborted) {
-        // The connection was dropped (another conversation was opened, or Stop had no
-        // answer to cancel): the server saved what it had, so read it back from there.
-        void queryClient.invalidateQueries({ queryKey: conversationKeys.messages(ws, conversationId) })
-      }
+      void queryClient.invalidateQueries({ queryKey: conversationKeys.messages(ws, conversationId) })
     }
   }
+
+  // After refresh, reattach to an answer that is still generating in the background.
+  useEffect(() => {
+    if (!activeId || !history.data || live !== null) return
+    const inflight = [...history.data.items]
+      .reverse()
+      .find((m) => m.role === 'assistant' && m.status === 'streaming')
+    if (!inflight) return
+    // Skip only when this tab already has an active follow for this id.
+    if (resumeInflight.current === inflight.id && controller.current) return
+    resumeInflight.current = inflight.id
+    const conversationId = activeId
+    setMessages(history.data.items.filter((m) => m.id !== inflight.id))
+    setLive({
+      user: null,
+      pendingQuestion: null,
+      assistant: inflight,
+      text: inflight.content,
+      stopping: false,
+    })
+    void runStream(conversationId, (options) => followReply(ws, conversationId, inflight.id, options))
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [activeId, history.data, live])
 
   const ask = async (question: string) => {
     const content = question.trim()
@@ -463,8 +516,11 @@ export function ChatPage() {
     if (!activeId || streaming) return
     const id = activeId
     const previous = messages
+    stickToBottom.current = true
+    setShowJump(false)
     setMessages((items) => items.filter((m) => m.id !== message.id))
     setLive({ user: null, pendingQuestion: null, assistant: null, text: '', stopping: false })
+    scrollToEnd(true)
     // A refused regenerate (or a dropped connection before the server took it) keeps the answer.
     await runStream(id, (options) => regenerate(ws, id, message.id, options), () => setMessages(previous))
   }
@@ -493,20 +549,14 @@ export function ChatPage() {
 
   const loadOlder = async () => {
     if (!activeId || olderCursor === null) return
-    const node = scroller.current
-    const prevHeight = node?.scrollHeight ?? 0
-    const prevTop = node?.scrollTop ?? 0
     try {
       const page = await listMessages(ws, activeId, olderCursor)
       const node = scroller.current
+      // Restored before paint by the layout effect above, so the view doesn't jump.
       keepFromBottom.current = node ? node.scrollHeight - node.scrollTop : null
       setMessages((items) => [...page.items, ...items])
       setOlderCursor(page.next_before)
-      requestAnimationFrame(() => {
-        if (!node) return
-        node.scrollTop = prevTop + (node.scrollHeight - prevHeight)
-        updateJumpVisibility()
-      })
+      requestAnimationFrame(updateJumpVisibility)
     } catch (err) {
       toast.error(errorMessage(err))
     }
@@ -761,7 +811,7 @@ function Welcome({ onPick, hasSources }: { onPick: (question: string) => void; h
           )}
         </Alert>
       ) : (
-        <div className="suggestions" role="list">
+        <ul className="suggestions" aria-label="Suggested questions">
           {(samples.data?.loaded && !hasSources
             ? samples.data.questions.slice(0, 4)
             : [
@@ -771,11 +821,13 @@ function Welcome({ onPick, hasSources }: { onPick: (question: string) => void; h
                 'What changed compared to the previous version?',
               ]
           ).map((q) => (
-            <button key={q} type="button" className="suggestion" role="listitem" onClick={() => onPick(q)}>
-              {q}
-            </button>
+            <li key={q}>
+              <button type="button" className="suggestion" onClick={() => onPick(q)}>
+                {q}
+              </button>
+            </li>
           ))}
-        </div>
+        </ul>
       )}
     </div>
   )
