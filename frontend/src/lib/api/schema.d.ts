@@ -1984,6 +1984,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/workspaces/{workspace_id}/documents/{document_id}/knowledge-role": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Set how answers use a document (or null for automatic). Not access control. */
+        put: operations["set_knowledge_role_api_v1_workspaces__workspace_id__documents__document_id__knowledge_role_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/workspaces/{workspace_id}/documents/{document_id}/pages": {
         parameters: {
             query?: never;
@@ -2013,6 +2030,27 @@ export interface paths {
         put?: never;
         post?: never;
         delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspace_id}/documents/{document_id}/profile": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Mark a document (your CV or bio) as your own profile for personalized answers
+         * @description Only for documents you uploaded or may edit. 409 `profile_designated_by_other` if another member marked it. Grants no access to anyone.
+         */
+        put: operations["designate_profile_api_v1_workspaces__workspace_id__documents__document_id__profile_put"];
+        post?: never;
+        /** Unmark a profile (your own; admins: anyone's) */
+        delete: operations["clear_profile_api_v1_workspaces__workspace_id__documents__document_id__profile_delete"];
         options?: never;
         head?: never;
         patch?: never;
@@ -3799,6 +3837,21 @@ export interface components {
              * @default false
              */
             is_sample: boolean;
+            /** @description How answers use this document (a profile describes a person, reference material supplies principles, ...). Never affects who can read it. */
+            knowledge_role?: components["schemas"]["KnowledgeRole"] | null;
+            /** Knowledge Role Confidence */
+            knowledge_role_confidence?: number | null;
+            /**
+             * Knowledge Role Needs Review
+             * @description Automatic role with low confidence; worth checking.
+             * @default false
+             */
+            knowledge_role_needs_review: boolean;
+            /**
+             * Knowledge Role Source
+             * @description `auto`: classified at processing; `user`: set by a person.
+             */
+            knowledge_role_source?: ("auto" | "user") | null;
             /** Media Type */
             media_type: string;
             /**
@@ -3815,6 +3868,11 @@ export interface components {
             processed_at: string | null;
             /** Processing Error */
             processing_error: string | null;
+            /**
+             * Profile Owner
+             * @description `me`: you marked this as your own profile; `other`: another member did; null: nobody.
+             */
+            profile_owner?: ("me" | "other") | null;
             /** Size Bytes */
             size_bytes: number;
             status: components["schemas"]["DocumentStatus"];
@@ -4217,6 +4275,16 @@ export interface components {
         KeyOnlyResponse: {
             /** Key Only */
             key_only: boolean;
+        };
+        /**
+         * KnowledgeRole
+         * @enum {string}
+         */
+        KnowledgeRole: "user_profile" | "reference_material" | "organization_knowledge" | "business_document" | "legal_document" | "technical_document" | "policy_document" | "other";
+        /** KnowledgeRoleRequest */
+        KnowledgeRoleRequest: {
+            /** @description The role to set, or null to return to automatic classification. */
+            role: components["schemas"]["KnowledgeRole"] | null;
         };
         /** LinkCodeResponse */
         LinkCodeResponse: {
@@ -10683,6 +10751,42 @@ export interface operations {
             };
         };
     };
+    set_knowledge_role_api_v1_workspaces__workspace_id__documents__document_id__knowledge_role_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                document_id: string;
+                workspace_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["KnowledgeRoleRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DocumentResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     document_pages_api_v1_workspaces__workspace_id__documents__document_id__pages_get: {
         parameters: {
             query?: {
@@ -10737,6 +10841,70 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ProcessingStatusResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    designate_profile_api_v1_workspaces__workspace_id__documents__document_id__profile_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                document_id: string;
+                workspace_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DocumentResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    clear_profile_api_v1_workspaces__workspace_id__documents__document_id__profile_delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                document_id: string;
+                workspace_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DocumentResponse"];
                 };
             };
             /** @description Validation Error */

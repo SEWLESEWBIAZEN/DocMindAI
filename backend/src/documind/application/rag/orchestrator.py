@@ -21,7 +21,8 @@ import time
 import uuid
 from collections.abc import AsyncIterator, Sequence
 from dataclasses import dataclass, field
-from typing import Literal
+from datetime import UTC, date, datetime
+from typing import Any, Literal
 
 from documind.application.ports import (
     ChatMessage,
@@ -55,17 +56,33 @@ from documind.domain.processing.errors import (
     TransientProcessingError,
 )
 from documind.domain.processing.tokens import estimate_tokens
-from documind.domain.rag.citations import resolve_citations, split_insufficient, strip_markers
+from documind.domain.rag.assembly import (
+    AssembledContext,
+    AssemblyInput,
+    SectionShares,
+    assemble_context,
+)
+from documind.domain.rag.citations import (
+    resolve_citations,
+    split_insufficient,
+    strip_markers,
+    verify_support,
+)
 from documind.domain.rag.context import build_context
 from documind.domain.rag.coverage import wants_document_coverage
+from documind.domain.rag.intent import QueryPlan, analyze_query, user_statements
 from documind.domain.rag.models import BuiltContext, Citation, ContextSource, Turn
 from documind.domain.rag.prompts import (
     INSUFFICIENT_CONTEXT_ANSWER,
     INSUFFICIENT_CONTEXT_SENTINEL,
+    PROFILE_MISSING_ANSWER,
 )
 from documind.infrastructure.database.repositories.visibility import viewer_of
 
 logger = logging.getLogger(__name__)
+#: Structured per-answer trace (ADR 0042): ids, scores and decisions, never document text
+#: (unless RAG_TRACE_DEBUG, refused in production).
+trace_logger = logging.getLogger("documind.rag.trace")
 
 AnswerStatus = Literal["grounded", "insufficient_context", "web_grounded"]
 
@@ -91,6 +108,10 @@ class RagAnswer:
     retrieval_query: str = ""
     invalid_citations: int = 0
     latency_ms: int = 0
+    #: ADR 0042: the detected intent and which knowledge sections fed the answer.
+    intent: str = "document_content_qa"
+    #: Citations removed because the cited passage shares nothing with the claim.
+    unsupported_citations: int = 0
 
 
 @dataclass(frozen=True, slots=True)
@@ -117,6 +138,9 @@ class GenerationOptions:
     history_max_turns: int = 6
     history_max_tokens: int = 2000
     web_search_max_results: int = 5
+    profile_share: float = 0.35
+    reference_share: float = 0.45
+    trace_debug: bool = False
 
 
 @dataclass(frozen=True, slots=True)
@@ -141,6 +165,9 @@ class PreparedAnswer:
     scope_documents: tuple[ScopedDocument, ...] = ()
     allow_web_search: bool = False
     used_web_search: bool = False
+    plan: QueryPlan | None = None
+    assembled: AssembledContext | None = None
+    workspace_id: uuid.UUID | None = None
 
 
 def _without_sentinel(text: str) -> str:
@@ -158,6 +185,10 @@ def _llm_unavailable(exc: ProcessingError) -> ServiceUnavailableError:
         "The answer service is temporarily unavailable. Please try again.",
         code=getattr(exc, "code", "llm_unavailable"),
     )
+
+
+def _today() -> date:
+    return datetime.now(UTC).date()
 
 
 def _has_context(prep: PreparedAnswer) -> bool:
@@ -201,6 +232,7 @@ class RAGOrchestrator:
         condensed = await self._condenser.condense(history, question) if question else None
         query = condensed.query if condensed else question
         cover = wants_document_coverage(question)
+        plan = analyze_query(question, history)
         retrieval = await self._retrieval.retrieve(
             ctx,
             query,
@@ -208,13 +240,39 @@ class RAGOrchestrator:
             document_ids=request.document_ids,
             collection_ids=request.collection_ids,
             cover_all_documents=cover,
+            plan=plan,
         )
-        cover_ids = [d.id for d in retrieval.scoped_documents] or None
-        context = build_context(
-            retrieval.chunks,
-            max_tokens=self._options.context_max_tokens,
-            cover_document_ids=cover_ids,
-        )
+        assembled: AssembledContext | None = None
+        if retrieval.lanes is not None:
+            lanes = retrieval.lanes
+            assembled = assemble_context(
+                AssemblyInput(
+                    profile=lanes.profile_chunks,
+                    reference=lanes.reference_chunks,
+                    other=lanes.other_chunks,
+                    statements=user_statements(question, history),
+                    profile_status=lanes.profile.status,
+                    profile_titles=lanes.profile.titles,
+                    notes=lanes.profile.notes,
+                ),
+                max_tokens=self._options.context_max_tokens,
+                today=_today(),
+                shares=SectionShares(
+                    profile=self._options.profile_share,
+                    reference=self._options.reference_share,
+                    other=max(
+                        0.0, 1.0 - self._options.profile_share - self._options.reference_share
+                    ),
+                ),
+            )
+            context = assembled.context
+        else:
+            cover_ids = [d.id for d in retrieval.scoped_documents] or None
+            context = build_context(
+                retrieval.chunks,
+                max_tokens=self._options.context_max_tokens,
+                cover_document_ids=cover_ids,
+            )
         return PreparedAnswer(
             question=question,
             retrieval_query=query,
@@ -225,6 +283,9 @@ class RAGOrchestrator:
             started=started,
             scope_documents=retrieval.scoped_documents,
             allow_web_search=request.allow_web_search,
+            plan=plan,
+            assembled=assembled,
+            workspace_id=ctx.workspace_id,
         )
 
     def _finish(
@@ -238,11 +299,15 @@ class RAGOrchestrator:
         insufficient, body = split_insufficient(raw)
         if model is None:  # nothing retrieved; the model was never called
             insufficient, body = True, ""
-        resolved = resolve_citations(body, prep.context.sources, prep.question)
+        supported = verify_support(body, prep.context.sources)
+        resolved = resolve_citations(supported.text, prep.context.sources, prep.question)
         if insufficient:
             # No citations on a "not in the documents" answer, so no markers either: the
             # real model sometimes still writes [1] after the sentinel.
-            text = strip_markers(resolved.text) or INSUFFICIENT_CONTEXT_ANSWER
+            fallback = INSUFFICIENT_CONTEXT_ANSWER
+            if model is None and prep.plan is not None and prep.plan.personal:
+                fallback = PROFILE_MISSING_ANSWER
+            text = strip_markers(resolved.text) or fallback
             citations: tuple[Citation, ...] = ()
             status: AnswerStatus = "insufficient_context"
         elif prep.used_web_search:
@@ -251,7 +316,7 @@ class RAGOrchestrator:
         else:
             text, citations = resolved.text, resolved.citations
             status = "grounded"
-        return RagAnswer(
+        result = RagAnswer(
             answer=text,
             status=status,
             citations=citations,
@@ -272,7 +337,56 @@ class RAGOrchestrator:
             retrieval_query=prep.retrieval_query,
             invalid_citations=resolved.invalid_markers,
             latency_ms=round((time.monotonic() - prep.started) * 1000),
+            intent=prep.plan.intent.value if prep.plan else "document_content_qa",
+            unsupported_citations=supported.removed,
         )
+        self._trace(prep, result)
+        return result
+
+    def _trace(self, prep: PreparedAnswer, result: RagAnswer) -> None:
+        """One structured log line per answer: decisions, ids and scores, no text."""
+        if not trace_logger.isEnabledFor(logging.INFO):
+            return
+        lanes = prep.retrieval.lanes
+        sections = prep.assembled.sections if prep.assembled else {}
+        number_of = {s.number: s.chunk for s in prep.context.sources}
+        data: dict[str, Any] = {
+            "workspace_id": str(prep.workspace_id) if prep.workspace_id else None,
+            "intent": result.intent,
+            "needs": sorted(n.value for n in prep.plan.needs) if prep.plan else [],
+            "follow_up": bool(prep.plan and prep.plan.follow_up),
+            "profile_status": lanes.profile.status if lanes else None,
+            "profile_documents": [str(d) for d in lanes.profile.document_ids] if lanes else [],
+            "sources": [
+                {
+                    "n": s.number,
+                    "document_id": str(s.chunk.document_id),
+                    "chunk_id": str(s.chunk.chunk_id),
+                    "score": round(s.chunk.score, 4),
+                    "section": next((k for k, v in sections.items() if s.number in v), "ranked"),
+                }
+                for s in prep.context.sources
+            ],
+            "context_tokens": prep.context.token_count,
+            "facts": [
+                {"field": f.field, "status": f.status.value, "source": f.source_number}
+                for f in (prep.assembled.facts if prep.assembled else ())
+            ],
+            "conflicts": [c.field for c in (prep.assembled.conflicts if prep.assembled else ())],
+            "prompt_version": result.prompt_version,
+            "model": result.model,
+            "status": result.status,
+            "citations": [c.number for c in result.citations],
+            "invalid_citations": result.invalid_citations,
+            "unsupported_citations": result.unsupported_citations,
+            "input_tokens": result.usage.input_tokens,
+            "output_tokens": result.usage.output_tokens,
+            "latency_ms": result.latency_ms,
+        }
+        if self._options.trace_debug:  # synthetic data only; refused in production
+            data["signals"] = list(prep.plan.signals) if prep.plan else []
+            data["excerpts"] = {n: " ".join(c.text.split())[:160] for n, c in number_of.items()}
+        trace_logger.info("rag answer", extra={"rag": data})
 
     def _messages(self, prep: PreparedAnswer) -> list[ChatMessage]:
         if prep.used_web_search:

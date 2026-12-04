@@ -172,6 +172,11 @@ model.
 | `RETRIEVAL_HYBRID`        | `true`  | Combine vector and keyword (Postgres full-text) results with reciprocal-rank fusion. |
 | `RETRIEVAL_EF_SEARCH`     | `100`   | HNSW `ef_search` (recall vs speed).                                  |
 | `RAG_CONTEXT_MAX_TOKENS`  | `6000`  | Token budget for the sources sent to the model.                      |
+| `RETRIEVAL_PROFILE_TOP_K` | `4`     | Personal questions (ADR 0042): passages searched in the asker's own profile documents. |
+| `RETRIEVAL_REFERENCE_TOP_K` | `6`   | Personal questions: passages from the supporting (reference) documents. |
+| `RAG_PROFILE_CONTEXT_SHARE` | `0.35` | Share of the context budget reserved for the profile section (unused share flows on). |
+| `RAG_REFERENCE_CONTEXT_SHARE` | `0.45` | Share reserved for reference material; other documents get the rest. |
+| `RAG_TRACE_DEBUG`         | `false` | Adds short source excerpts and query signals to the `documind.rag.trace` log. Synthetic data only; refused in production. |
 
 ## Voice (ADR 0011, ADR 0018)
 

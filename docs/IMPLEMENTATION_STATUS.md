@@ -611,3 +611,18 @@ Test results: `docs/documind-sign/04-test-results.md`. Runbook: `docs/runbooks/s
 - No legal review yet; the product makes no legal validity or compliance claim (`03-legal-and-compliance-considerations.md`).
 - No dedicated tests yet for Redis being down during signing or a worker killed mid-finalization.
 - The 2FA recovery-codes dialog sometimes closed by itself during e2e set-up (outside Sign; to investigate).
+
+## Personalized knowledge synthesis (ADR 0042)
+
+Report: `docs/ai-evaluation/personalized-knowledge-synthesis.md`.
+
+| Item | Status | Evidence |
+|---|---|---|
+| Knowledge roles (auto at processing, manual override, review flag), migration 0027 / dp0008 | [x] | `test_personalized_answers.py`, data-plane parity test |
+| Profile designation API (own profile only; 409 if another member's; audited) | [x] | `test_personalized_answers.py` |
+| Query plan, profile resolution, source-aware retrieval and assembly, prompt `rag-answer-v5` | [x] | `test_personalized_knowledge.py` (35), eval `personalized` 10/10 |
+| Deterministic citation support check (no substitution) | [x] | `test_personalized_knowledge.py`, `pks-citation-support` |
+| Structured trace without document text; debug excerpts refused in production | [x] | `test_trace_records_decisions_without_document_text` |
+| Answer quality with a real model (personalization, no invented details) | [ ] | **NOT MEASURED** — no model key here; run `--mode full --suite personalized` |
+| UI for roles and "this is my profile" | [ ] | API only |
+| Backfill on dedicated/external data planes | [~] | classified at next processing; `classify-documents` covers the shared database |

@@ -8,6 +8,8 @@ Commands:
   process JOB_ID      Run one processing job synchronously (debugging).
   reindex             Queue documents embedded with a different model than the
                       configured one (or --all) for re-processing.
+  classify-documents  Set the automatic knowledge role of documents that have none
+                      (ADR 0042); roles set by people are never changed.
   eval WORKSPACE_ID   Ask a fixed set of questions and score the answers (ADR 0038);
                       exit 1 when the pass rate is below --min-pass.
 """
@@ -215,6 +217,52 @@ async def _reindex(container: Container, workspace_id: uuid.UUID | None, include
     for job_id, ws in queued:
         await container.job_dispatcher.dispatch(job_id, workspace_id=ws)
     _print({"workspaces": len(workspaces), "queued": len(queued), "by_model": models})
+    return 0
+
+
+async def _classify_documents(
+    container: Container, workspace_id: uuid.UUID | None, redo_auto: bool, dry_run: bool
+) -> int:
+    """Backfill knowledge roles for ready documents (ADR 0042).
+
+    Reads only the opening text of each document; prints counts, never content.
+    Documents in dedicated or external data planes are classified when they are next
+    processed (or reprocessed).
+    """
+    from documind.domain.rag.knowledge import SAMPLE_CHARS, classify_document
+    from documind.infrastructure.database.repositories.documents import DocumentRepository
+
+    counts: dict[str, int] = {}
+    review = 0
+    done = 0
+    async with container.session_factory() as session:
+        stmt = select(Document).where(Document.status == "ready", Document.archived_at.is_(None))
+        if workspace_id is not None:
+            stmt = stmt.where(Document.workspace_id == workspace_id)
+        if redo_auto:
+            stmt = stmt.where(
+                (Document.knowledge_role_source.is_(None))
+                | (Document.knowledge_role_source == "auto")
+            )
+        else:
+            stmt = stmt.where(Document.knowledge_role.is_(None))
+        docs = list((await session.execute(stmt.limit(5000))).scalars())
+        repo = DocumentRepository(session)
+        for doc in docs:
+            sample = await repo.text_sample(doc.id, SAMPLE_CHARS)
+            if not sample:
+                continue
+            result = classify_document(doc.title, sample, page_count=doc.page_count)
+            counts[result.role.value] = counts.get(result.role.value, 0) + 1
+            review += result.needs_review
+            done += 1
+            if not dry_run:
+                doc.knowledge_role = result.role.value
+                doc.knowledge_role_source = "auto"
+                doc.knowledge_role_confidence = result.confidence
+        if not dry_run:
+            await session.commit()
+    _print({"classified": done, "by_role": counts, "needs_review": review, "dry_run": dry_run})
     return 0
 
 
@@ -710,6 +758,14 @@ def main(argv: list[str] | None = None) -> int:
     reindex = sub.add_parser("reindex", help="re-embed documents indexed with another model")
     reindex.add_argument("--workspace", type=uuid.UUID, default=None)
     reindex.add_argument("--all", action="store_true", help="re-index every ready document")
+    classify = sub.add_parser(
+        "classify-documents", help="backfill automatic knowledge roles (ADR 0042)"
+    )
+    classify.add_argument("--workspace", type=uuid.UUID, default=None)
+    classify.add_argument(
+        "--redo-auto", action="store_true", help="also re-classify automatic roles"
+    )
+    classify.add_argument("--dry-run", action="store_true")
     planes = sub.add_parser("dataplanes", help="dedicated and external data planes (ADR 0021)")
     planes.add_argument("dataplanes_command", choices=["migrate"])
     creds = sub.add_parser("credentials", help="credential vault maintenance (ADR 0022)")
@@ -889,6 +945,12 @@ def main(argv: list[str] | None = None) -> int:
                     args.markdown_out,
                     args.min_pass,
                 )
+            )
+        )
+    if args.command == "classify-documents":
+        return asyncio.run(
+            _with_container(
+                lambda c: _classify_documents(c, args.workspace, args.redo_auto, args.dry_run)
             )
         )
     if args.command == "process":

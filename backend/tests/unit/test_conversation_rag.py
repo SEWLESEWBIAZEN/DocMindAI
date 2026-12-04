@@ -126,5 +126,5 @@ def test_prompt_includes_history_without_markers() -> None:
     assert messages[0].content == SYSTEM_PROMPT
     assert messages[2].content == "Halcyon and Brightline."
     assert "<question>\nAnd the notice?\n</question>" in messages[-1].content
-    assert PROMPT_VERSION == "rag-answer-v4"
+    assert PROMPT_VERSION == "rag-answer-v5"
     assert "Earlier turns" in SYSTEM_PROMPT

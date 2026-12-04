@@ -37,6 +37,7 @@ from documind.domain.documents.status import DocumentStatus
 from documind.domain.errors import (
     ConflictError,
     NotFoundError,
+    PermissionDeniedError,
     ServiceUnavailableError,
     UnsupportedMediaTypeError,
 )
@@ -45,6 +46,12 @@ from documind.domain.identity.policies import (
     WorkspaceContext,
     ensure_can_archive,
     ensure_recent_mfa,
+)
+from documind.domain.rag.knowledge import (
+    REVIEW_THRESHOLD,
+    SAMPLE_CHARS,
+    KnowledgeRole,
+    classify_document,
 )
 from documind.infrastructure.database.models import (
     Document,
@@ -86,6 +93,14 @@ class DocumentInfo:
     archived_by_user_id: uuid.UUID | None
     created_at: datetime
     updated_at: datetime
+    # Knowledge role (ADR 0042): retrieval/prompting metadata, never access control.
+    knowledge_role: str | None = None
+    knowledge_role_source: str | None = None
+    knowledge_role_confidence: float | None = None
+    knowledge_role_needs_review: bool = False
+    #: "me" when the viewer marked this as their own profile, "other" when another
+    #: member did (who is not disclosed), else None.
+    profile_owner: str | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -148,7 +163,16 @@ class DocumentService:
 
     # ------------------------------------------------------------------ helpers
 
-    def _info(self, doc: Document, collection_ids: list[uuid.UUID] | None = None) -> DocumentInfo:
+    def _info(
+        self,
+        doc: Document,
+        collection_ids: list[uuid.UUID] | None = None,
+        *,
+        viewer_id: uuid.UUID | None = None,
+    ) -> DocumentInfo:
+        owner = None
+        if doc.profile_user_id is not None:
+            owner = "me" if doc.profile_user_id == viewer_id else "other"
         return DocumentInfo(
             id=doc.id,
             title=doc.title,
@@ -170,6 +194,15 @@ class DocumentService:
             archived_by_user_id=doc.archived_by_user_id,
             created_at=doc.created_at,
             updated_at=doc.updated_at,
+            knowledge_role=doc.knowledge_role,
+            knowledge_role_source=doc.knowledge_role_source,
+            knowledge_role_confidence=doc.knowledge_role_confidence,
+            knowledge_role_needs_review=(
+                doc.knowledge_role is not None
+                and doc.knowledge_role_source != "user"
+                and (doc.knowledge_role_confidence or 0.0) < REVIEW_THRESHOLD
+            ),
+            profile_owner=owner,
         )
 
     @staticmethod
@@ -338,7 +371,7 @@ class DocumentService:
             raise
         await self._dispatcher.dispatch(job.id, workspace_id=job.workspace_id)
         await self._session.refresh(doc)
-        return self._info(doc, [collection_id] if collection_id else [])
+        return self._info(doc, [collection_id] if collection_id else [], viewer_id=ctx.user_id)
 
     async def upload_version(
         self, ctx: WorkspaceContext, document_id: uuid.UUID, file: BinaryIO, filename: str | None
@@ -470,7 +503,7 @@ class DocumentService:
         docs, total = await self._documents.search(ctx.workspace_id, f, viewer=viewer_of(ctx))
         collections = await self._documents.collection_ids(ctx.workspace_id, [d.id for d in docs])
         return DocumentPage(
-            items=[self._info(d, collections.get(d.id)) for d in docs],
+            items=[self._info(d, collections.get(d.id), viewer_id=ctx.user_id) for d in docs],
             total=total,
             limit=f.limit,
             offset=f.offset,
@@ -480,7 +513,7 @@ class DocumentService:
         ctx.require(Permission.DOCUMENTS_READ)
         doc = await self._require(ctx, document_id)
         collections = await self._documents.collection_ids(ctx.workspace_id, [doc.id])
-        return self._info(doc, collections.get(doc.id))
+        return self._info(doc, collections.get(doc.id), viewer_id=ctx.user_id)
 
     async def versions(self, ctx: WorkspaceContext, document_id: uuid.UUID) -> list[VersionInfo]:
         ctx.require(Permission.DOCUMENTS_READ)
@@ -550,6 +583,109 @@ class DocumentService:
             target_type="document",
             target_id=doc.id,
             details={"from": old, "to": new_title},
+        )
+        await self._session.commit()
+        return await self.get(ctx, document_id)
+
+    async def set_knowledge_role(
+        self, ctx: WorkspaceContext, document_id: uuid.UUID, role: KnowledgeRole | None
+    ) -> DocumentInfo:
+        """Set the document's knowledge role by hand, or (``None``) return it to automatic.
+
+        The role only changes how answers use the document; it never changes who can
+        read it.
+        """
+        ctx.require(Permission.DOCUMENTS_WRITE)
+        doc = await self._require(ctx, document_id, for_update=True)
+        self._ensure_active(doc)
+        if (
+            role is not None
+            and doc.profile_user_id is not None
+            and role != KnowledgeRole.USER_PROFILE
+        ):
+            raise ConflictError(
+                "This document is marked as someone's profile. Unmark it first.",
+                code="document_is_profile",
+            )
+        old = doc.knowledge_role
+        if role is None:
+            sample = await self._documents.text_sample(doc.id, SAMPLE_CHARS)
+            if sample:
+                result = classify_document(doc.title, sample, page_count=doc.page_count)
+                doc.knowledge_role = result.role.value
+                doc.knowledge_role_confidence = result.confidence
+            else:  # not processed yet: processing will classify it
+                doc.knowledge_role = None
+                doc.knowledge_role_confidence = None
+            doc.knowledge_role_source = "auto" if doc.knowledge_role else None
+        else:
+            doc.knowledge_role = role.value
+            doc.knowledge_role_source = "user"
+            doc.knowledge_role_confidence = 1.0
+        self._audit.record(
+            "document.knowledge_role_changed",
+            actor_user_id=ctx.user_id,
+            workspace_id=ctx.workspace_id,
+            target_type="document",
+            target_id=doc.id,
+            details={"from": old, "to": doc.knowledge_role, "source": doc.knowledge_role_source},
+        )
+        await self._session.commit()
+        return await self.get(ctx, document_id)
+
+    async def designate_profile(
+        self, ctx: WorkspaceContext, document_id: uuid.UUID
+    ) -> DocumentInfo:
+        """Mark a document as *the asker's own* profile (CV, bio) for personalized answers.
+
+        Allowed for documents the asker can read and either uploaded or may edit. A
+        document is one person's profile at most; another member's designation must
+        be removed first. This links a person to a document for answering only; it
+        grants no access.
+        """
+        ctx.require(Permission.DOCUMENTS_READ)
+        doc = await self._require(ctx, document_id, for_update=True)
+        self._ensure_active(doc)
+        if doc.uploaded_by_user_id != ctx.user_id and not ctx.can(Permission.DOCUMENTS_WRITE):
+            raise PermissionDeniedError("You can only mark documents you uploaded as your profile.")
+        if doc.profile_user_id is not None and doc.profile_user_id != ctx.user_id:
+            raise ConflictError(
+                "Another member has marked this document as their profile.",
+                code="profile_designated_by_other",
+            )
+        if doc.profile_user_id == ctx.user_id:
+            return await self.get(ctx, document_id)
+        doc.profile_user_id = ctx.user_id
+        doc.knowledge_role = KnowledgeRole.USER_PROFILE.value
+        doc.knowledge_role_source = "user"
+        doc.knowledge_role_confidence = 1.0
+        self._audit.record(
+            "document.profile_designated",
+            actor_user_id=ctx.user_id,
+            workspace_id=ctx.workspace_id,
+            target_type="document",
+            target_id=doc.id,
+            details={},
+        )
+        await self._session.commit()
+        return await self.get(ctx, document_id)
+
+    async def clear_profile(self, ctx: WorkspaceContext, document_id: uuid.UUID) -> DocumentInfo:
+        """Remove a profile designation: your own, or anyone's if you can manage all documents."""
+        ctx.require(Permission.DOCUMENTS_READ)
+        doc = await self._require(ctx, document_id, for_update=True)
+        if doc.profile_user_id is None:
+            return await self.get(ctx, document_id)
+        if doc.profile_user_id != ctx.user_id and not ctx.can(Permission.DOCUMENTS_ARCHIVE_ANY):
+            raise PermissionDeniedError("Only the member who marked this profile can unmark it.")
+        doc.profile_user_id = None
+        self._audit.record(
+            "document.profile_cleared",
+            actor_user_id=ctx.user_id,
+            workspace_id=ctx.workspace_id,
+            target_type="document",
+            target_id=doc.id,
+            details={},
         )
         await self._session.commit()
         return await self.get(ctx, document_id)

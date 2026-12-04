@@ -20,6 +20,15 @@ EXCERPT_MAX_CHARS = 300
 
 
 @dataclass(frozen=True, slots=True)
+class SupportCheck:
+    text: str
+    #: Citation markers removed because the cited passage shares nothing with the claim.
+    removed: int
+    #: (sentence, source number) pairs that were removed, for tests and traces.
+    details: tuple[tuple[str, int], ...] = ()
+
+
+@dataclass(frozen=True, slots=True)
 class ResolvedAnswer:
     text: str
     citations: tuple[Citation, ...]
@@ -115,3 +124,171 @@ def resolve_citations(
             )
         )
     return ResolvedAnswer(text=text, citations=tuple(citations), invalid_markers=invalid)
+
+
+# --- Citation support (ADR 0042) ---------------------------------------------------
+
+_STOP = frozenset(
+    [
+        "a",
+        "an",
+        "the",
+        "and",
+        "or",
+        "but",
+        "if",
+        "of",
+        "to",
+        "in",
+        "on",
+        "at",
+        "by",
+        "for",
+        "with",
+        "from",
+        "as",
+        "is",
+        "are",
+        "was",
+        "were",
+        "be",
+        "been",
+        "this",
+        "that",
+        "these",
+        "those",
+        "it",
+        "its",
+        "they",
+        "them",
+        "their",
+        "you",
+        "your",
+        "i",
+        "me",
+        "my",
+        "we",
+        "our",
+        "he",
+        "she",
+        "his",
+        "her",
+        "not",
+        "no",
+        "do",
+        "does",
+        "did",
+        "can",
+        "could",
+        "should",
+        "would",
+        "will",
+        "may",
+        "might",
+        "must",
+        "have",
+        "has",
+        "had",
+        "than",
+        "then",
+        "so",
+        "such",
+        "also",
+        "into",
+        "about",
+        "over",
+        "under",
+        "more",
+        "most",
+        "less",
+        "very",
+        "just",
+        "only",
+        "any",
+        "each",
+        "every",
+        "all",
+        "some",
+        "what",
+        "which",
+        "who",
+        "whom",
+        "when",
+        "where",
+        "why",
+        "how",
+        "there",
+        "here",
+    ]
+)
+_TOKEN = re.compile(r"[^\W\d_]{3,}|\d+(?:[.,]\d+)*")
+_NUMBER = re.compile(r"\d+(?:[.,]\d+)*")
+
+
+def _tokens(text: str) -> list[str]:
+    return [t.lower() for t in _TOKEN.findall(text)]
+
+
+def _stem(word: str) -> str:
+    for suffix in ("ing", "ies", "ed", "es", "s", "ly"):
+        if len(word) > len(suffix) + 3 and word.endswith(suffix):
+            return word[: -len(suffix)]
+    return word
+
+
+def _content(tokens: Sequence[str]) -> set[str]:
+    return {_stem(t) for t in tokens if t not in _STOP and not t[0].isdigit() and len(t) >= 4}
+
+
+def _english_share(tokens: Sequence[str]) -> float:
+    words = [t for t in tokens if not t[0].isdigit()]
+    return sum(1 for t in words if t in _STOP) / len(words) if words else 0.0
+
+
+def cited_claim_supported(claim: str, passage: str) -> bool | None:
+    """Does ``passage`` plausibly support ``claim``? ``None`` when it can't be judged.
+
+    Deterministic and deliberately lenient: a citation is only rejected when the
+    claim shares no content word *and* no number with the passage. A real citation
+    can still be weak; this catches the clearly unrelated ones (a networking claim
+    "supported" by a passage about time blocking). Text in a different language
+    than the claim can't be judged lexically and is left alone.
+    """
+    claim_tokens, passage_tokens = _tokens(strip_markers(claim)), _tokens(passage)
+    if min(_english_share(claim_tokens), _english_share(passage_tokens)) < 0.12:
+        return None  # not both English-like: no lexical judgement
+    claim_words = _content(claim_tokens)
+    if not claim_words:
+        return None
+    numbers = set(_NUMBER.findall(claim))
+    if numbers & set(_NUMBER.findall(passage)):
+        return True
+    return bool(claim_words & _content(passage_tokens))
+
+
+def verify_support(answer: str, sources: Sequence[ContextSource]) -> SupportCheck:
+    """Remove citation markers whose passage clearly does not support the sentence.
+
+    Only the marker is removed (the sentence stays, now uncited) and never replaced
+    by another source: if no supplied passage was cited correctly, the claim is
+    shown as the model's own statement rather than as a sourced fact.
+    """
+    by_number = {s.number: s for s in sources}
+    removed: list[tuple[str, int]] = []
+
+    def replace(match: re.Match[str]) -> str:
+        numbers = [int(n) for n in re.split(r"\s*[,;]\s*", match.group(1))]
+        sentence = _citing_sentence(answer, match.start())
+        kept = []
+        for n in numbers:
+            src = by_number.get(n)
+            if src is not None and cited_claim_supported(sentence, src.chunk.text) is False:
+                removed.append((sentence.strip(), n))
+                continue
+            kept.append(n)
+        return "".join(f"[{n}]" for n in kept)
+
+    text = _MARKER.sub(replace, answer)
+    if removed:
+        text = re.sub(r"[ \t]+([.,;:])", r"\1", re.sub(r"[ \t]{2,}", " ", text))
+    return SupportCheck(text, len(removed), tuple(removed))

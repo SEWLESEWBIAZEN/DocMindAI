@@ -18,7 +18,9 @@ from documind.domain.rag.models import BuiltContext, ContextSource, RetrievedChu
 # Every tag the prompts use for structure (answer and follow-up condensation).
 _TAG = re.compile(
     r"<(\s*/?\s*)(sources?|question|system|instructions?|conversation|latest|"
-    r"documents_in_scope|document_library)\b",
+    r"documents_in_scope|document_library|today|user_profile|profile_facts|"
+    r"reference_material|other_documents|conversation_context|user_statements?|"
+    r"context_notes)\b",
     re.IGNORECASE,
 )
 _WORD = re.compile(r"\w+")

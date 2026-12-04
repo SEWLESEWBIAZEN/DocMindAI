@@ -35,6 +35,7 @@ SUITES = {
     "summarization": ["integration/test_summarization_pipeline.py"],
     "routing": ["integration/test_tool_routing.py"],
     "security": ["integration/test_security_isolation.py"],
+    "personalized": ["integration/test_personalized_synthesis.py"],
     "sensitivity": ["integration/test_evaluator_sensitivity.py"],
 }
 

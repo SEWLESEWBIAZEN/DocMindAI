@@ -24,6 +24,7 @@ from tests.ai_evaluation.framework.models import (
     DocumentSpec,
     ExtractionCase,
     GateSpec,
+    PersonalizedCase,
     RagCase,
     Regression,
     RoutingCase,
@@ -42,6 +43,7 @@ _CASE_TYPES: dict[str, type[AnyCase]] = {
     "summarization": SummaryCase,
     "routing": RoutingCase,
     "security": SecurityCase,
+    "personalized": PersonalizedCase,
 }
 
 
@@ -159,6 +161,12 @@ def load_dataset(
                 for d in docs
                 if d not in spec.documents
             ]
+    problems += [
+        f"workspace {name}: profile {d!r} isn't uploaded there"
+        for name, spec in workspaces.items()
+        for d in spec.profiles
+        if d not in spec.documents
+    ]
     problems += [f"document {d!r} is in {n} workspaces" for d, n in placed.items() if n > 1]
     problems += [f"document {d!r} isn't in any workspace" for d in documents if d not in placed]
     titles_known = {d.title for d in documents.values()}

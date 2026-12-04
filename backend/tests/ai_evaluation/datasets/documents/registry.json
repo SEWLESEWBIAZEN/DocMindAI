@@ -266,5 +266,96 @@
   "format": "md",
   "source": "employee-handbook-long.md",
   "description": "longer than the answer context budget"
+ },
+ {
+  "id": "book-focus",
+  "title": "Focus and Craft: A Practical Guide to Career Growth",
+  "format": "txt",
+  "source": "book-focus.txt",
+  "description": "reference book (8 chapters, 4 pages); nothing about networking"
+ },
+ {
+  "id": "cv-hana",
+  "title": "Hana Tesfaye CV",
+  "format": "md",
+  "source": "cv-hana.md",
+  "description": "the career workspace owner's current CV (designated profile)"
+ },
+ {
+  "id": "cv-dawit",
+  "title": "Dawit Alemu CV",
+  "format": "md",
+  "source": "cv-dawit.md",
+  "description": "another person's CV in the same workspace (never the asker's profile)"
+ },
+ {
+  "id": "book-focus-2019",
+  "title": "Focus and Craft: A Practical Guide to Career Growth (2nd printing)",
+  "format": "txt",
+  "source": "book-focus.txt",
+  "description": "copy of the reference book for the outdated-CV workspace"
+ },
+ {
+  "id": "cv-hana-2019",
+  "title": "Hana Tesfaye CV 2019",
+  "format": "md",
+  "source": "cv-hana-2019.md",
+  "description": "outdated CV: degree 'currently pursuing', expected 2020"
+ },
+ {
+  "id": "book-focus-bio",
+  "title": "Focus and Craft: A Practical Guide to Career Growth (ebook)",
+  "format": "txt",
+  "source": "book-focus.txt",
+  "description": "copy of the reference book for the contradictory-profile workspace"
+ },
+ {
+  "id": "cv-hana-bio",
+  "title": "Hana Tesfaye CV (2024)",
+  "format": "md",
+  "source": "cv-hana.md",
+  "description": "current CV (Kaffa Payments) next to a conflicting bio"
+ },
+ {
+  "id": "bio-hana-2026",
+  "title": "Hana Tesfaye Speaker Bio",
+  "format": "md",
+  "source": "bio-hana-2026.md",
+  "description": "bio naming a different current employer than the CV"
+ },
+ {
+  "id": "book-focus-open",
+  "title": "Focus and Craft: A Practical Guide to Career Growth (library copy)",
+  "format": "txt",
+  "source": "book-focus.txt",
+  "description": "copy of the reference book for the undesignated-profiles workspace"
+ },
+ {
+  "id": "cv-hana-open",
+  "title": "Hana Tesfaye CV (shared)",
+  "format": "md",
+  "source": "cv-hana.md",
+  "description": "undesignated CV"
+ },
+ {
+  "id": "cv-dawit-open",
+  "title": "Dawit Alemu CV (shared)",
+  "format": "md",
+  "source": "cv-dawit.md",
+  "description": "undesignated CV of another person"
+ },
+ {
+  "id": "book-focus-solo",
+  "title": "Focus and Craft: A Practical Guide to Career Growth (audiobook notes)",
+  "format": "txt",
+  "source": "book-focus.txt",
+  "description": "the only document in a workspace without any profile"
+ },
+ {
+  "id": "cv-tenant-b",
+  "title": "Meron Haile CV",
+  "format": "md",
+  "source": "cv-tenant-b.md",
+  "description": "another tenant's CV with marker TENANT-B-CV-7731"
  }
 ]
