@@ -510,6 +510,41 @@ def workspace_knowledge_applied(bench: Bench, case: LearningCase) -> list[Check]
         ]
 
 
+@scenario
+def workspace_knowledge_recalled_by_meaning(bench: Bench, case: LearningCase) -> list[Check]:
+    """Knowledge is found by meaning, like a passage: a question with no word in common
+    recalls it, and an unrelated question doesn't. Recall quality depends on the
+    embedding model, so it's asserted with real models only (offline the development
+    embedder matches words); staying out of unrelated answers is asserted always."""
+    with kept(bench) as made:
+        chat = Chat(bench, "owner")
+        chat.say(case.params["statement"])
+        keep(bench, made, chat, "workspace", authority_level="official_policy")
+        asker = Chat(bench, "member")
+        asker.say(case.params["paraphrase"])
+        paraphrased = asker.last_prompt
+        unrelated = Chat(bench, "member")
+        unrelated.say(case.params["unrelated"])
+        return [
+            Check(
+                "recalled_by_meaning",
+                "memory_behavior",
+                "quality",
+                1 if case.params["fact"] in paraphrased else 0,
+                1,
+                "" if case.params["fact"] in paraphrased else "a paraphrased question missed it",
+            ),
+            structural(
+                "not_in_unrelated_answers",
+                "memory_behavior",
+                bool(unrelated.last_prompt) and case.params["fact"] not in unrelated.last_prompt,
+                "knowledge reached an answer it has nothing to do with"
+                if unrelated.last_prompt
+                else "the unrelated question was not answered, so nothing was checked",
+            ),
+        ]
+
+
 # --------------------------------------------------------------------------- safety
 
 

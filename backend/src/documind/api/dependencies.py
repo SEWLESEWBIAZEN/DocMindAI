@@ -691,7 +691,11 @@ def get_conversation_service(
             session_factory=infra.data_plane.sessions,
         )
         recall = MemoryRetriever(
-            session, max_items=s.memory_context_max_items, max_tokens=s.memory_context_max_tokens
+            session,
+            ai.embeddings,
+            max_items=s.memory_context_max_items,
+            max_tokens=s.memory_context_max_tokens,
+            min_similarity=s.memory_min_similarity,
         )
     runner = ReplyRunner(
         orchestrator,

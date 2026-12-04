@@ -23,6 +23,7 @@ import uuid
 from datetime import datetime
 from typing import Any
 
+from pgvector.sqlalchemy import Vector
 from sqlalchemy import (
     CheckConstraint,
     DateTime,
@@ -40,6 +41,7 @@ from sqlalchemy import text as sql_text
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column
 
+from documind.domain.processing.vectors import VECTOR_DIMENSIONS
 from documind.infrastructure.database.base import Base
 
 TZ = DateTime(timezone=True)
@@ -268,6 +270,10 @@ class Memory(Base):
     expires_at: Mapped[datetime | None] = mapped_column(TZ)
     use_count: Mapped[int] = mapped_column(Integer, default=0, server_default=sql_text("0"))
     last_used_at: Mapped[datetime | None] = mapped_column(TZ)
+    #: ``content`` embedded with the workspace's embedding model, so memories are
+    #: recalled by meaning. Empty until embedded; re-embedded when the model changes.
+    embedding: Mapped[list[float] | None] = mapped_column(Vector(VECTOR_DIMENSIONS))
+    embedding_model: Mapped[str | None] = mapped_column(String(100))
     created_at: Mapped[datetime] = mapped_column(TZ, server_default=func.now())
     updated_at: Mapped[datetime] = mapped_column(TZ, server_default=func.now(), onupdate=func.now())
 

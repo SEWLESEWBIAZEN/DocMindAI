@@ -85,10 +85,12 @@ Every check has a kind:
   partial summaries flagged, routing) — asserted in every profile;
 - **security** (isolation, BYOK, injection, authorization) — asserted in every
   profile; any failure on a critical case is a critical security failure;
-- **learning** (conversational memory and feedback, ADR 0042) — 15 executable
+- **learning** (conversational memory and feedback, ADR 0042) — 16 executable
   scenarios in `evaluators/learning.py`. Memory privacy and safety checks are
   security checks: a failure (or error) in a critical case is a critical security
-  failure. Behavior and feedback-loop checks are structural;
+  failure. Behavior and feedback-loop checks are structural. Recalling knowledge
+  by meaning (a paraphrase with no shared words) is a quality check: it depends on
+  the embedding model, so it is asserted in the full profile and reported offline;
 - **quality** (facts correct, citation support, abstention, extraction accuracy,
   diff F1, summary coverage) — asserted only in the **full** profile.
 

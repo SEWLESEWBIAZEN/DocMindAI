@@ -10,7 +10,9 @@ from typing import Any
 
 import pytest
 
+from documind.domain.processing.errors import TransientProcessingError
 from documind.domain.rag.prompts import MEMORY_PROMPT_VERSION, MEMORY_RULES, PROMPT_VERSION
+from tests.concept_embeddings import ConceptEmbedder
 from tests.integration.conftest import Api
 from tests.integration.test_rag_api import POLICY, SpyLLM, ingest
 
@@ -23,8 +25,10 @@ pytestmark = pytest.mark.integration
 class Workspace:
     """One workspace and its members, with short helpers around the memory API."""
 
-    def __init__(self, api: Api, spy: SpyLLM) -> None:
+    def __init__(self, api: Api, spy: SpyLLM, *, setup: bool = True) -> None:
         self.api, self.spy = api, spy
+        if not setup:
+            return
         self.owner = api.signup("owner@example.com")
         self.id = str(api.create_org(self.owner, "Acme")["id"])
         self.admin = api.add_member(self.id, self.owner, "admin@example.com", "admin")
@@ -77,8 +81,42 @@ def spy() -> SpyLLM:
 
 
 @pytest.fixture
-def acme(make_api: Any, spy: SpyLLM) -> Workspace:
-    return Workspace(make_api({"llm_provider": spy}), spy)
+def embedder() -> ConceptEmbedder:
+    # Understands that "sign-off" means approval: memories are recalled by meaning.
+    return ConceptEmbedder()
+
+
+@pytest.fixture
+def acme(make_api: Any, spy: SpyLLM, embedder: ConceptEmbedder) -> Workspace:
+    return Workspace(make_api({"llm_provider": spy, "embedding_provider": embedder}), spy)
+
+
+PROCUREMENT = "Our procurement process requires two approvals for purchases above 10,000 euros."
+PROCUREMENT_FACT = (
+    "The organization's procurement process requires two approvals for purchases above "
+    "10,000 euros."
+)
+
+
+def save_procurement_policy(acme: Workspace) -> dict[str, Any]:
+    """An admin states the policy in a conversation and keeps it for the workspace."""
+    conv = acme.conversation(acme.admin)
+    acme.say(acme.admin, conv, PROCUREMENT)
+    saved = acme.remember(
+        acme.admin, acme.only(acme.admin, conv, "workspace"), authority_level="official_policy"
+    )
+    assert saved.status_code == 200, saved.text
+    knowledge: dict[str, Any] = saved.json()
+    assert knowledge["content"] == PROCUREMENT_FACT
+    return knowledge
+
+
+def asked(acme: Workspace, who: dict[str, str], question: str) -> str:
+    """The prompt the model received for ``question`` (it must have been called)."""
+    before = len(acme.spy.calls)
+    acme.say(who, acme.conversation(who), question)
+    assert len(acme.spy.calls) > before, "the model was not called"
+    return acme.last_prompt()[1]
 
 
 # --------------------------------------------------------------------------- personal memory
@@ -290,11 +328,7 @@ def test_memory_text_cannot_instruct_the_model(acme: Workspace) -> None:
 
 def test_demo_b_workspace_knowledge_needs_an_approver(acme: Workspace) -> None:
     conv = acme.conversation(acme.ada)
-    acme.say(
-        acme.ada,
-        conv,
-        "Our procurement process requires two approvals for purchases above 10,000 euros.",
-    )
+    acme.say(acme.ada, conv, PROCUREMENT)
     card = acme.only(acme.ada, conv, "workspace")
     assert card["can_approve"] is False
     assert card["display_text"].startswith("Your procurement process requires two approvals")
@@ -461,3 +495,86 @@ def test_memories_stay_in_the_workspace_they_were_made_in(acme: Workspace) -> No
     _, user = acme.last_prompt()
     assert "<user_memory>" not in user
     assert sent.json()["assistant_message"]["prompt_version"] == PROMPT_VERSION
+
+
+# --------------------------------------------------------------------------- recall by meaning
+
+
+def test_knowledge_is_recalled_by_meaning_not_by_shared_words(
+    acme: Workspace, embedder: ConceptEmbedder
+) -> None:
+    save_procurement_policy(acme)
+    # Kept knowledge is embedded with the workspace's embedding model when it's saved.
+    assert PROCUREMENT_FACT in embedder.texts
+
+    # No word in common with the policy, same meaning: it's recalled.
+    question = "How many sign-offs do I need to buy a laptop costing 12k?"
+    assert not {"approvals", "procurement", "purchases", "requires"} & set(question.lower().split())
+    user = asked(acme, acme.bob, question)
+    assert "<workspace_knowledge>" in user
+    assert "two approvals" in user
+
+    # A question about something else doesn't get it, although its answer is generated.
+    user = asked(acme, acme.bob, "Which vendors must complete the security questionnaire?")
+    assert "<workspace_knowledge>" not in user
+    assert "two approvals" not in user
+
+
+def test_personal_facts_are_recalled_by_meaning_and_stay_private(
+    acme: Workspace, embedder: ConceptEmbedder
+) -> None:
+    conv = acme.conversation(acme.ada)
+    acme.say(acme.ada, conv, "Remember that I primarily use Notion for drafting.")
+    saved = acme.remember(acme.ada, acme.only(acme.ada, conv, "personal"))
+    assert saved.status_code == 200, saved.text
+    fact = saved.json()["content"]
+    assert fact in embedder.texts
+
+    question = "Which app should vendor policy notes be written in?"
+    user = asked(acme, acme.ada, question)
+    assert "<user_memory>" in user
+    assert "Notion" in user
+    # Not for anyone else, however close the meaning.
+    user = asked(acme, acme.bob, question)
+    assert "Notion" not in user
+    assert "<user_memory>" not in user
+
+
+def test_memories_are_embedded_again_when_the_embedding_model_changes(
+    acme: Workspace, make_api: Any, spy: SpyLLM
+) -> None:
+    save_procurement_policy(acme)
+
+    # The workspace moves to another embedding model; its memories follow on the next recall.
+    upgraded = ConceptEmbedder(model="test-concepts-v2")
+    api = make_api({"llm_provider": spy, "embedding_provider": upgraded}, _skip_reset=True)
+    again = Workspace(api, spy, setup=False)
+    again.id, again.bob = acme.id, acme.bob  # same people, same signed-in sessions
+    user = asked(again, again.bob, "How many sign-offs do I need to buy a laptop costing 12k?")
+    assert "two approvals" in user
+    assert PROCUREMENT_FACT in upgraded.texts
+
+
+class MemoryEmbeddingsDown(ConceptEmbedder):
+    """Embeds questions and documents, but fails on memories (an outage mid-way)."""
+
+    async def embed(self, texts: list[str]) -> Any:
+        if any(t.startswith(("The organization", "The user")) for t in texts):
+            raise TransientProcessingError("embeddings unavailable")
+        return await super().embed(texts)
+
+
+def test_without_embeddings_memories_are_still_kept_and_matched_by_words(
+    make_api: Any, spy: SpyLLM
+) -> None:
+    acme = Workspace(
+        make_api({"llm_provider": spy, "embedding_provider": MemoryEmbeddingsDown()}), spy
+    )
+    # Keeping it doesn't depend on the embedding provider.
+    save_procurement_policy(acme)
+
+    # Until it can be embedded, it's matched by shared words: answers degrade, never fail.
+    user = asked(acme, acme.bob, "How many approvals do procurement purchases need?")
+    assert "two approvals" in user
+    user = asked(acme, acme.bob, "How many sign-offs do I need to buy a laptop costing 12k?")
+    assert "two approvals" not in user

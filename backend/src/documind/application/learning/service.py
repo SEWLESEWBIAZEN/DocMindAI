@@ -35,6 +35,7 @@ from documind.application.identity.common import (
     audit_repository,
     utcnow,
 )
+from documind.application.learning.retrieval import embed_memories
 from documind.application.learning.views import (
     ActivitySummary,
     MemoryInfo,
@@ -44,6 +45,7 @@ from documind.application.learning.views import (
     revision_info,
     suggestion_info,
 )
+from documind.application.ports import EmbeddingProvider
 from documind.domain.errors import (
     ConflictError,
     NotFoundError,
@@ -256,12 +258,17 @@ class MemoryService:
         authority_level: AuthorityLevel | None = None,
         visibility: Visibility | None = None,
         expires_at: datetime | None = None,
+        embedder: EmbeddingProvider | None = None,
     ) -> MemoryInfo:
         """Keep a suggestion as a memory (Save/Update User Memory, Save Organization Knowledge).
 
         What is kept is the suggestion exactly as offered (no hand edits). A
         suggestion that updates an existing memory replaces its text and keeps its
         history.
+
+        Once stored, the memory is embedded with ``embedder`` (the workspace's
+        embedding model) so it is recalled by meaning. That is best effort: if it
+        fails, the next recall embeds it.
         """
         row = await self._owned_suggestion(ctx, suggestion_id)
         if row.scope == "feedback":
@@ -298,6 +305,8 @@ class MemoryService:
         if target is not None:
             previous = target.content
             target.content = text
+            target.embedding = None  # the old text's meaning; re-embedded below
+            target.embedding_model = None
             target.display_text = row.display_text
             target.normalized = normalize(text)
             target.status = MemoryStatus.ACTIVE.value
@@ -377,6 +386,10 @@ class MemoryService:
         )
         await self._session.commit()
         await self._session.refresh(memory)
+        # After the commit, so no row lock is held during the provider call.
+        if await embed_memories(self._repo, embedder, [memory]):
+            await self._session.commit()
+            await self._session.refresh(memory)
         return await self._info(ctx, memory)
 
     @staticmethod

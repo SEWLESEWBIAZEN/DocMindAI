@@ -45,7 +45,7 @@ from documind.application.identity.common import (
     utcnow,
 )
 from documind.application.learning.capture import LearningCapture
-from documind.application.learning.retrieval import MemoryRetriever
+from documind.application.learning.retrieval import MemoryRetriever, QueryVector
 from documind.application.learning.service import MemoryService
 from documind.application.ports import CancellationRegistry
 from documind.application.rag.orchestrator import AnswerRequest, RAGOrchestrator, has_context
@@ -416,7 +416,12 @@ class ConversationService:
     ) -> StartedReply:
         docs, cols = await self._sources(conversation)
         turns = await self._messages.turns(conversation.id, before_sequence=history_before)
-        memory = await self._recall_for(ctx, question)
+
+        async def recall(
+            query: str, vector: Sequence[float] | None, model: str
+        ) -> MemoryContext | None:
+            return await self._recall_for(ctx, query, vector, model)
+
         prepared = await self._orchestrator.prepare(
             ctx,
             AnswerRequest(
@@ -425,9 +430,10 @@ class ConversationService:
                 collection_ids=cols,
                 history=turns,
                 allow_web_search=ctx.web_search_enabled,
-                memory=memory,
+                recall=recall if self._recall is not None else None,
             ),
         )
+        memory = prepared.memory
         if memory is not None and not memory.empty and has_context(prepared):
             # Only when the model will see them: an answer with nothing to answer
             # from is never generated, so it took nothing into account.
@@ -473,13 +479,21 @@ class ConversationService:
             user_info, started.assistant_message, self._runner.run(prepared, started)
         )
 
-    async def _recall_for(self, ctx: WorkspaceContext, question: str) -> MemoryContext | None:
-        """Saved knowledge and memories for this answer. Never blocks answering."""
+    async def _recall_for(
+        self,
+        ctx: WorkspaceContext,
+        query: str,
+        vector: Sequence[float] | None,
+        model: str,
+    ) -> MemoryContext | None:
+        """Saved knowledge and memories close in meaning to ``query``, reusing the
+        document search's vector when there is one. Never blocks answering."""
         if self._recall is None:
             return None
+        known = QueryVector(vector, model) if vector is not None else None
         try:
             async with self._session.begin_nested():
-                return await self._recall.recall(ctx, question)
+                return await self._recall.recall(ctx, query, query=known)
         except Exception:
             logger.exception("recalling memories failed; answering without them")
             return None

@@ -97,6 +97,9 @@ class RetrievalResult:
     #: Newest documents in scope, with upload dates ("which did I upload last?").
     library: tuple[LibraryDocument, ...] = ()
     library_total: int = 0
+    #: The query's embedding, so memories can be recalled by the same meaning
+    #: without embedding the question twice. None when nothing was in scope.
+    query_vector: tuple[float, ...] | None = None
 
 
 def fuse(
@@ -253,6 +256,7 @@ class RetrievalService:
             scoped,
             tuple(library),
             library_total,
+            tuple(batch.vectors[0]),
         )
 
     async def _cover_documents(

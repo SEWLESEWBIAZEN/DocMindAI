@@ -69,12 +69,41 @@ offers, the person decides, and only what they confirm is used.
 
 ### How memories reach an answer
 
-- `MemoryRetriever` picks at most `memory_context_max_items` items (default 8), within
-  `memory_context_max_tokens` (default 600):
-  - preference-like personal memories always apply;
-  - everything else needs word overlap with the question;
-  - workspace knowledge is weighted by its authority.
-- They are rendered as data blocks before the sources:
+Memories are part of what the assistant knows, and are found the way passages are: by
+meaning.
+
+- **Embedded like documents.** Each memory's `content` is embedded with the workspace's
+  own embedding model, the one its documents use, so BYOK, metering (`memory_index`) and
+  provider settings apply. The vector is stored on the memory itself (`embedding`,
+  `embedding_model`; migrations `0028` / `dp0009`), so a forgotten memory can't linger
+  in a separate index.
+  - This happens when a memory is kept or updated, after the commit. It is best effort:
+    if the provider is down, the memory is still kept.
+  - On an update, the old vector is cleared, because it describes the old text.
+  - A memory without a vector from the current model (new, kept during an outage, or
+    the workspace changed models) is embedded on the next recall, up to 32 at a time.
+- **Recalled in the same step as the document search.** `RAGOrchestrator.prepare` calls
+  the recall hook with the search query, which is the condensed question, so follow-ups
+  like "and for laptops?" work. It passes the query's vector too, so the question is
+  embedded once.
+  - Memories are ranked by cosine similarity to the query. Only those at or above
+    `memory_min_similarity` (default 0.3) are used.
+  - Workspace knowledge gets a small authority bonus (official policy highest).
+  - "How many sign-offs do I need to buy a laptop costing 12k?" recalls "The
+    organization's procurement process requires two approvals for purchases above
+    10,000 euros." with no word in common.
+- **Answer preferences always apply.** Personal communication, answer and workflow
+  preferences shape every answer of their owner, whatever the question.
+- **Words only as a fallback.** Shared words are used only for memories that can't be
+  embedded yet, or when the question can't be. Recall degrades; it never blocks an
+  answer.
+- **Who can recall what.** The asker's own personal memories, plus workspace knowledge
+  visible to them (approvers also get admins-only knowledge), filtered in the query
+  itself. Public contexts (Slack channels) get no personal memories.
+- **Budget.** At most `memory_context_max_items` items (default 8), within
+  `memory_context_max_tokens` (default 600), best first.
+- Memories stay out of the passage list. They are rendered as their own data blocks,
+  before the sources:
 
   ```
   <workspace_knowledge>
@@ -125,7 +154,8 @@ offers, the person decides, and only what they confirm is used.
 - **Tables:** `memory_suggestions`, `memories`, `memory_revisions`, `learning_feedback` and
   `regression_cases` live in the workspace's data plane (ADR 0021), with composite
   `(id, workspace_id)` foreign keys.
-  - Migrations: `0027` (shared database) and `dp0008` (dedicated data planes).
+  - Migrations: `0027` (shared database) and `dp0008` (dedicated data planes); memory
+    embeddings in `0028` and `dp0009`.
 - **Personal scope:** personal rows are keyed by `(workspace_id, owner_user_id)`. Every
   query filters by owner, and admins get `404`.
 - **Uniqueness:** partial unique indexes allow one active memory per key, per owner or
@@ -163,17 +193,26 @@ offers, the person decides, and only what they confirm is used.
 | `LEARNING_SOURCE_DELETION_POLICY` | `keep` | `keep` or `forget` memories when their conversation is deleted |
 | `MEMORY_CONTEXT_MAX_ITEMS` | `8` | Most memories in one prompt |
 | `MEMORY_CONTEXT_MAX_TOKENS` | `600` | Prompt budget for memories |
+| `MEMORY_MIN_SIMILARITY` | `0.3` | Least question-to-memory similarity (cosine, workspace embedding model) to recall a memory |
 
 ## Consequences
 
 - Detection is rule-based and conservative: it misses lasting statements phrased in
   unusual ways, and it understands English only. Missing one is cheap (the person can say
   it again more plainly); offering a secret or a passing state would not be.
-- Recall uses word overlap, not embeddings, so a question phrased very differently from
-  a stored fact may not recall it. Embedding recall can replace it behind
-  `MemoryRetriever` without changing the API.
+- Recall quality follows the workspace's embedding model. `MEMORY_MIN_SIMILARITY` is
+  tuned for real embedding models. The development embedder (`local`) only matches
+  words, so in development paraphrases are not recalled. Integration tests use a small
+  synonym-aware test embedder to check recall by meaning.
+- Recall scans the asker's recallable memories exactly, with no approximate index. That
+  is at most 200 personal and 500 workspace memories, already filtered by workspace and
+  owner, so it stays exact and cheap.
+- Recalling can cost one embedding call, for the question, when retrieval didn't embed
+  it (nothing in scope), plus occasional backfills. Both are metered to the workspace.
 - Memories can't be corrected by hand. A wrong memory is forgotten, and the person states
   the right thing again.
-- The evaluation framework has a `learning` category with 15 executable scenarios.
+- The evaluation framework has a `learning` category with 16 executable scenarios.
+  "Recalled by meaning" is a quality check: it is asserted with real models, and
+  reported offline.
   Privacy and safety checks count as critical security failures, so no aggregate score
   hides them.

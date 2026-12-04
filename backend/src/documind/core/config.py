@@ -222,6 +222,9 @@ class Settings(BaseSettings):
     # At most this many memories, and this many tokens of them, per answer.
     memory_context_max_items: int = Field(default=8, ge=0, le=50)
     memory_context_max_tokens: int = Field(default=600, ge=0, le=5000)
+    # Memories are recalled by meaning: the least cosine similarity between the
+    # question and a memory (both embedded with the workspace's model) to use it.
+    memory_min_similarity: float = Field(default=0.3, ge=0.0, le=1.0)
 
     # --- Structured extraction and deadlines (ADR 0034) ---------------------
     extraction_max_documents: int = Field(default=20, ge=1, le=200)

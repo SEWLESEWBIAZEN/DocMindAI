@@ -6,8 +6,9 @@ import uuid
 from collections.abc import Sequence
 from datetime import datetime
 
-from sqlalchemy import Select, delete, func, or_, select, update
+from sqlalchemy import ColumnElement, Select, and_, delete, false, func, or_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import defer
 
 from documind.infrastructure.database.models import (
     Conversation,
@@ -190,6 +191,7 @@ class LearningRepository:
     ) -> list[Memory]:
         stmt = (
             select(Memory)
+            .options(defer(Memory.embedding))
             .where(
                 Memory.workspace_id == workspace_id,
                 Memory.scope == "personal",
@@ -212,6 +214,7 @@ class LearningRepository:
     ) -> list[Memory]:
         stmt = (
             select(Memory)
+            .options(defer(Memory.embedding))
             .where(
                 Memory.workspace_id == workspace_id,
                 Memory.scope == "workspace",
@@ -253,9 +256,130 @@ class LearningRepository:
             await self._s.execute(
                 update(Memory)
                 .where(Memory.id.in_(list(ids)))
-                .values(use_count=Memory.use_count + 1, last_used_at=now)
+                # Using a memory doesn't change it: keep updated_at as it was.
+                .values(
+                    use_count=Memory.use_count + 1,
+                    last_used_at=now,
+                    updated_at=Memory.updated_at,
+                )
                 .execution_options(synchronize_session=False)
             )
+
+    # ----------------------------------------------------------------- recall by meaning
+
+    @staticmethod
+    def _recallable(
+        workspace_id: uuid.UUID,
+        *,
+        owner: uuid.UUID | None,
+        visibilities: Sequence[str],
+        now: datetime,
+    ) -> tuple[ColumnElement[bool], ...]:
+        """Active, unexpired memories this asker may have recalled: their own personal
+        memories (``owner``; None in public contexts) and visible workspace knowledge."""
+        personal = (
+            and_(Memory.scope == "personal", Memory.owner_user_id == owner)
+            if owner is not None
+            else false()
+        )
+        knowledge = and_(Memory.scope == "workspace", Memory.visibility.in_(list(visibilities)))
+        return (
+            Memory.workspace_id == workspace_id,
+            Memory.status == "active",
+            or_(Memory.expires_at.is_(None), Memory.expires_at > now),
+            or_(personal, knowledge),
+        )
+
+    async def nearest_memories(
+        self,
+        workspace_id: uuid.UUID,
+        vector: Sequence[float],
+        *,
+        model: str,
+        owner: uuid.UUID | None,
+        visibilities: Sequence[str],
+        now: datetime,
+        limit: int,
+    ) -> list[tuple[Memory, float]]:
+        """Recallable memories closest in meaning to ``vector``, with cosine similarity.
+
+        An exact scan: a member has at most a few hundred memories, already narrowed
+        by workspace and owner, so no approximate index is needed (or wanted: a
+        filtered approximate scan could silently miss rows).
+        """
+        distance = Memory.embedding.cosine_distance(list(vector)).label("distance")
+        stmt = (
+            select(Memory, distance)
+            .options(defer(Memory.embedding))
+            .where(
+                *self._recallable(workspace_id, owner=owner, visibilities=visibilities, now=now),
+                Memory.embedding.is_not(None),
+                Memory.embedding_model == model,
+            )
+            .order_by(distance)
+            .limit(limit)
+        )
+        return [(m, 1.0 - float(d)) for m, d in (await self._s.execute(stmt)).all()]
+
+    async def memories_to_embed(
+        self,
+        workspace_id: uuid.UUID,
+        *,
+        model: str,
+        owner: uuid.UUID | None,
+        visibilities: Sequence[str],
+        now: datetime,
+        limit: int,
+    ) -> list[Memory]:
+        """Recallable memories with no vector from ``model`` yet (new, or the
+        workspace's embedding model changed)."""
+        stmt = (
+            select(Memory)
+            .options(defer(Memory.embedding))
+            .where(
+                *self._recallable(workspace_id, owner=owner, visibilities=visibilities, now=now),
+                or_(Memory.embedding.is_(None), Memory.embedding_model.is_distinct_from(model)),
+            )
+            .order_by(Memory.updated_at.desc())
+            .limit(limit)
+        )
+        return list((await self._s.execute(stmt)).scalars())
+
+    async def recallable_by_category(
+        self,
+        workspace_id: uuid.UUID,
+        owner: uuid.UUID,
+        categories: Sequence[str],
+        *,
+        now: datetime,
+    ) -> list[Memory]:
+        """The owner's active personal memories in ``categories`` (answer preferences)."""
+        stmt = (
+            select(Memory)
+            .options(defer(Memory.embedding))
+            .where(
+                *self._recallable(workspace_id, owner=owner, visibilities=(), now=now),
+                Memory.scope == "personal",
+                Memory.category.in_(list(categories)),
+            )
+            .order_by(Memory.updated_at.desc())
+        )
+        return list((await self._s.execute(stmt)).scalars())
+
+    async def set_embedding(self, memory: Memory, vector: Sequence[float], model: str) -> None:
+        """Store a vector for ``memory`` exactly as it is now. Not a change to the
+        memory: its version and updated_at stay, and if its content changed in the
+        meantime (another version), nothing is written."""
+        await self._s.execute(
+            update(Memory)
+            .where(
+                Memory.id == memory.id,
+                Memory.workspace_id == memory.workspace_id,
+                Memory.version == memory.version,
+            )
+            .values(embedding=list(vector), embedding_model=model, updated_at=Memory.updated_at)
+            .execution_options(synchronize_session=False)
+        )
 
     async def derived_from(
         self, workspace_id: uuid.UUID, conversation_id: uuid.UUID

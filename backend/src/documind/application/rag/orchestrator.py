@@ -19,7 +19,7 @@ from __future__ import annotations
 import logging
 import time
 import uuid
-from collections.abc import AsyncIterator, Sequence
+from collections.abc import AsyncIterator, Awaitable, Callable, Sequence
 from dataclasses import dataclass, field
 from typing import Literal
 
@@ -120,6 +120,9 @@ class GenerationOptions:
     web_search_max_results: int = 5
 
 
+RecallMemories = Callable[[str, Sequence[float] | None, str], Awaitable[MemoryContext | None]]
+
+
 @dataclass(frozen=True, slots=True)
 class AnswerRequest:
     question: str
@@ -130,6 +133,10 @@ class AnswerRequest:
     allow_web_search: bool = False
     #: Saved knowledge and memories chosen for this answer (ADR 0042), if any.
     memory: MemoryContext | None = None
+    #: Recalls memories by meaning once the search query is known: called with the
+    #: (condensed) query, its embedding when retrieval made one, and the embedding
+    #: model. Its result replaces ``memory``.
+    recall: RecallMemories | None = None
 
 
 @dataclass(slots=True)
@@ -219,6 +226,11 @@ class RAGOrchestrator:
             collection_ids=request.collection_ids,
             cover_all_documents=cover,
         )
+        memory = request.memory
+        if request.recall is not None:
+            # The same query and vector as the document search: memories are part
+            # of what the assistant knows, found by meaning like passages are.
+            memory = await request.recall(query, retrieval.query_vector, retrieval.embedding_model)
         cover_ids = [d.id for d in retrieval.scoped_documents] or None
         context = build_context(
             retrieval.chunks,
@@ -235,7 +247,7 @@ class RAGOrchestrator:
             started=started,
             scope_documents=retrieval.scoped_documents,
             allow_web_search=request.allow_web_search,
-            memory=request.memory,
+            memory=memory,
         )
 
     def _finish(

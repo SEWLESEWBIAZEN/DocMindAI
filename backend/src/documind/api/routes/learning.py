@@ -18,6 +18,7 @@ from documind.api.dependencies import (
     FeedbackServiceDep,
     MemoryServiceDep,
     RAGOrchestratorDep,
+    WorkspaceAIDep,
     WorkspaceCtx,
     admit_answer,
     limit_ai_requests,
@@ -93,6 +94,7 @@ async def remember(
     suggestion_id: uuid.UUID,
     ctx: WorkspaceCtx,
     memories: MemoryServiceDep,
+    ai: WorkspaceAIDep,
     body: RememberRequest | None = None,
 ) -> MemoryResponse:
     body = body or RememberRequest()
@@ -102,6 +104,7 @@ async def remember(
         authority_level=body.authority(),
         visibility=Visibility(body.visibility) if body.visibility else None,
         expires_at=body.expires_at,
+        embedder=ai.embeddings,
     )
     return MemoryResponse.of(memory)
 
