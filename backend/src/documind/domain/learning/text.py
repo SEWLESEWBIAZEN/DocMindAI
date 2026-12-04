@@ -190,16 +190,16 @@ def strip_lead_in(text: str) -> str:
 
 
 _US = re.compile(r"\bUS\b")
-_US_TOKEN = "\x00\x01\x00"  # no word characters, so no pronoun rule can match it
+_US_PLACEHOLDER = "\x00\x01\x00"  # no word characters, so no pronoun rule can match it
 
 
 def _protect(text: str) -> str:
     """"US" (the country) is not the pronoun "us"."""
-    return _US.sub(_US_TOKEN, text)
+    return _US.sub(_US_PLACEHOLDER, text)
 
 
 def _restore(text: str) -> str:
-    return text.replace(_US_TOKEN, "US")
+    return text.replace(_US_PLACEHOLDER, "US")
 
 
 def second_person(text: str) -> str:

@@ -27,6 +27,8 @@ export type Permission =
   | 'agreements.void_any'
   | 'agreements.audit_own'
   | 'agreements.audit_any'
+  | 'knowledge.approve'
+  | 'learning.review'
 
 const VIEWER: Permission[] = ['workspace.read', 'members.read', 'documents.read', 'conversations.use', 'agreements.read']
 const MEMBER: Permission[] = [
@@ -49,6 +51,8 @@ const ADMIN: Permission[] = [
   'ai_providers.manage',
   'agreements.void_any',
   'agreements.audit_any',
+  'knowledge.approve',
+  'learning.review',
 ]
 const OWNER: Permission[] = [...ADMIN, 'billing.manage', 'infrastructure.manage']
 

@@ -48,7 +48,7 @@ from documind.application.learning.capture import LearningCapture
 from documind.application.learning.retrieval import MemoryRetriever
 from documind.application.learning.service import MemoryService
 from documind.application.ports import CancellationRegistry
-from documind.application.rag.orchestrator import AnswerRequest, RAGOrchestrator
+from documind.application.rag.orchestrator import AnswerRequest, RAGOrchestrator, has_context
 from documind.application.rag.retrieval import MAX_QUERY_CHARS, SearchWarning
 from documind.domain.errors import (
     ConflictError,
@@ -428,7 +428,9 @@ class ConversationService:
                 memory=memory,
             ),
         )
-        if memory is not None and not memory.empty:
+        if memory is not None and not memory.empty and has_context(prepared):
+            # Only when the model will see them: an answer with nothing to answer
+            # from is never generated, so it took nothing into account.
             prepared.retrieval.warnings.append(_memory_notice(memory))
         now = utcnow()
         sequence = await self._messages.max_sequence(conversation.id)

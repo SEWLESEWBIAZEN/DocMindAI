@@ -27,6 +27,8 @@ import { useSamples } from '../onboarding/useSamples'
 import { useUser } from '../auth/AuthProvider'
 import { documentKeys, getDocument, listDocuments } from '../documents/api'
 import { formatRelative } from '../documents/format'
+import { memoryKeys } from '../memory/api'
+import { SuggestionCards } from '../memory/SuggestionCards'
 import { useCollections } from '../documents/hooks'
 import {
   cancelReply,
@@ -416,6 +418,8 @@ export function ChatPage() {
       refreshLists()
       void queryClient.invalidateQueries({ queryKey: conversationKeys.detail(ws, conversationId) })
       void queryClient.invalidateQueries({ queryKey: conversationKeys.messages(ws, conversationId) })
+      // What the member said may be worth remembering: offer it under the answer.
+      void queryClient.invalidateQueries({ queryKey: memoryKeys.suggestions(ws, conversationId) })
     }
   }
 
@@ -670,6 +674,7 @@ export function ChatPage() {
               )}
               {live?.pendingQuestion && <UserMessage content={live.pendingQuestion} />}
               {live && <StreamingMessage text={live.text} stopping={live.stopping} />}
+              {!live && activeId && <SuggestionCards key={activeId} conversationId={activeId} />}
             </div>
           )}
         </div>

@@ -164,7 +164,7 @@ def _llm_unavailable(exc: ProcessingError) -> ServiceUnavailableError:
     )
 
 
-def _has_context(prep: PreparedAnswer) -> bool:
+def has_context(prep: PreparedAnswer) -> bool:
     """Something for the model to answer from: passages, or (for questions about the
     documents themselves, which match no passage) the list of documents, or saved
     workspace knowledge relevant to the question. Personal memories alone are not:
@@ -348,7 +348,7 @@ class RAGOrchestrator:
         return True
 
     async def generate(self, prep: PreparedAnswer) -> RagAnswer:
-        if not _has_context(prep):
+        if not has_context(prep):
             if await self._apply_web_fallback(prep):
                 return await self._generate_once(prep)
             return self._finish(prep, "", model=None, usage=None)
@@ -358,7 +358,7 @@ class RAGOrchestrator:
         return result
 
     async def _generate_once(self, prep: PreparedAnswer) -> RagAnswer:
-        if not _has_context(prep):
+        if not has_context(prep):
             return self._finish(prep, "", model=None, usage=None)
         try:
             result = await self._llm.generate(
@@ -385,7 +385,7 @@ class RAGOrchestrator:
         is confirmed, generation stops and we retry once from the web — we do not
         wait for the rest of the unused document answer.
         """
-        if not _has_context(prep) and not await self._apply_web_fallback(prep):
+        if not has_context(prep) and not await self._apply_web_fallback(prep):
             final = self._finish(prep, "", model=None, usage=None)
             yield AnswerDelta(final.answer)
             yield AnswerCompleted(final)
@@ -413,7 +413,7 @@ class RAGOrchestrator:
     async def _stream_model(
         self, prep: PreparedAnswer, *, hold_insufficient: bool
     ) -> AsyncIterator[AnswerEvent]:
-        if not _has_context(prep):
+        if not has_context(prep):
             final = self._finish(prep, "", model=None, usage=None)
             yield AnswerDelta(final.answer)
             yield AnswerCompleted(final)

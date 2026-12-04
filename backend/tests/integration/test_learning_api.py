@@ -128,6 +128,32 @@ def test_demo_a_personal_memory_is_offered_kept_and_used(acme: Workspace) -> Non
     assert bob_answer["prompt_version"] == PROMPT_VERSION
 
 
+def test_no_notice_when_nothing_was_generated(acme: Workspace) -> None:
+    # A workspace with no documents: nothing to answer from, so no answer is generated.
+    empty = str(acme.api.create_org(acme.ada, "Empty")["id"])
+    base = f"/api/v1/workspaces/{empty}"
+
+    def say(conv: str, content: str) -> dict[str, Any]:
+        r = acme.api.client.post(
+            f"{base}/conversations/{conv}/messages", json={"content": content}, headers=acme.ada
+        )
+        assert r.status_code == 201, r.text
+        answer: dict[str, Any] = r.json()["assistant_message"]
+        return answer
+
+    conv = acme.api.client.post(f"{base}/conversations", json={}, headers=acme.ada).json()["id"]
+    say(conv, "I prefer concise answers.")
+    card = acme.api.client.get(f"{base}/memory/suggestions", headers=acme.ada).json()[0]
+    r = acme.api.client.post(f"{base}/memory/suggestions/{card['id']}/remember", headers=acme.ada)
+    assert r.status_code == 200, r.text
+    calls = len(acme.spy.calls)
+    answer = say(conv, "What is the notice period?")
+    assert answer["answer_status"] == "insufficient_context"
+    # (A follow-up may be rewritten into a search query, but no answer was generated.)
+    assert not any("<user_memory>" in m[-1].content for m in acme.spy.calls[calls:])
+    assert not [w for w in answer["warnings"] if w["code"] == "memory_used"]
+
+
 def test_not_now_is_not_asked_again(acme: Workspace) -> None:
     conv = acme.conversation(acme.ada)
     acme.say(acme.ada, conv, "I prefer concise answers.")

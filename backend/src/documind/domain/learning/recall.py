@@ -47,7 +47,7 @@ class MemoryContext:
 
 def _safe(text: str) -> str:
     """Memory text as inert data: no tag in it can open or close a block."""
-    return neutralize(text).replace("<", "‹").replace(">", "›")
+    return neutralize(text).replace("<", "\u2039").replace(">", "\u203a")  # single angle quotes
 
 
 def _date(value: datetime | None) -> str:
