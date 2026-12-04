@@ -15,6 +15,7 @@ from pydantic import SecretStr, ValidationError
 from documind.application.credentials.vault import hint_for
 from documind.core.config import Settings, credential_key_ring
 from documind.domain.ai.providers import PROVIDERS, clean_settings
+from documind.domain.billing.plans import Capability
 from documind.infrastructure.ai.factory import ProviderAdapterFactory
 from documind.infrastructure.security.vault import EnvelopeCipher, LocalKeyRing, VaultError
 from documind.main import create_app
@@ -136,6 +137,36 @@ async def test_validation_accepts_a_working_key(settings: Settings) -> None:
     result = await _factory(settings, handler).validate("openai", KEY, {})
     assert result.ok
     assert seen == [f"/v1/models/{settings.embedding_model}", f"/v1/models/{settings.llm_model}"]
+
+
+GATEWAY = "https://gateway.internal.example/v1"
+
+
+async def test_workspace_keys_never_follow_the_platform_gateway(
+    settings: Settings, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """P-1: OPENAI_BASE_URL is for the platform's own key, never for a workspace's key."""
+    monkeypatch.setenv("OPENAI_BASE_URL", GATEWAY)
+    platform = settings.model_copy(
+        update={"openai_base_url": GATEWAY, "figure_descriptions_enabled": True}
+    )
+    hosts: list[str] = []
+
+    def handler(request: httpx2.Request) -> httpx2.Response:
+        hosts.append(request.url.host)
+        return httpx2.Response(
+            200, json={"id": "m", "object": "model", "created": 0, "owned_by": "x"}
+        )
+
+    factory = _factory(platform, handler)
+    assert (await factory.validate("openai", KEY, {})).ok
+    assert hosts
+    assert set(hosts) == {"api.openai.com"}
+
+    adapters = factory.build("openai", KEY, {})
+    assert {Capability.EMBEDDING, Capability.CHAT, Capability.VISION} <= set(adapters)
+    for capability, cap in adapters.items():
+        assert str(cap.adapter._client.base_url) == "https://api.openai.com/v1/", capability
 
 
 @pytest.mark.parametrize(

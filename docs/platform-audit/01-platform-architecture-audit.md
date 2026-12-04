@@ -8,7 +8,8 @@
   - database inspection of the running development stack;
   - the existing integration and unit suites, run in this audit;
   - one new test added as instrumentation for BYOK credential selection.
-- **No production code was changed** (section 10: report, don't rewrite).
+- **No production code was changed during the audit** (section 10: report, don't rewrite).
+- **Update:** P-1 was fixed afterwards, at the owner's request (§11).
 - **Earlier evidence reused, not re-run:**
   - real-service checks in [production-readiness/02](../production-readiness/02-real-integration-verification.md);
   - operational drills in [production-readiness/04](../production-readiness/04-operational-verification.md).
@@ -44,9 +45,10 @@ They aren't only described in documentation. The checks in this audit came back 
 - **BYOK:** customer keys never fall back to the platform key.
 - **New check:** two tenants with different keys, including 50 interleaved concurrent resolutions, always used their own key.
 
-**One finding needs action before customers on an OpenAI-compatible gateway use BYOK:**
+**The one finding with data-exposure risk, P-1, is now fixed:**
 
-- **P-1:** workspace keys are sent to `OPENAI_BASE_URL` when the operator sets it, not to OpenAI.
+- **Was:** workspace keys were sent to `OPENAI_BASE_URL` when the operator set it, not to OpenAI.
+- **Now:** every workspace-key client is pinned to OpenAI's own API, with a regression test.
 - **No other finding is a data-exposure risk.**
 - **The main gaps are configurability limits, not defects:**
   - one vector implementation (pgvector, fixed 1536 dimensions);
@@ -56,7 +58,7 @@ They aren't only described in documentation. The checks in this audit came back 
 
 **Recommendation:**
 
-- **Fix P-1, then the platform architecture supports the product claims:**
+- **With P-1 fixed, the platform architecture supports the product claims:**
   - multi-tenant;
   - bring your own storage, database, workers and AI key;
   - enterprise SSO and SCIM.
@@ -79,12 +81,12 @@ They aren't only described in documentation. The checks in this audit came back 
 | Optional storage providers | Yes: platform S3 API; customer S3, S3-compatible, MinIO, Azure Blob | Yes: MinIO, Azurite | MinIO yes. AWS and Azure error path only | P-6 |
 | Optional database providers | Yes: shared, dedicated, external PostgreSQL ≥ 14 with pgvector | Yes, including schema parity | Dedicated and external on local PostgreSQL. No managed cloud DB tested | P-2 |
 | Vector provider abstraction | **Partial:** pgvector inside the retrieval repository; no vector port | Yes, the pgvector path | Yes, pgvector | P-2 |
-| Customer-owned AI API keys | Yes: per workspace, envelope-encrypted, no silent fallback | Yes, including the new two-tenant and concurrency test | OpenAI validation, live | **P-1**, P-3, P-12 |
+| Customer-owned AI API keys | Yes: per workspace, envelope-encrypted, no silent fallback | Yes, including the new two-tenant and concurrency test | OpenAI validation, live | P-1 (fixed), P-3, P-12 |
 | AI provider abstraction | Yes: ports for LLM, embeddings, vision, speech; OpenAI, Anthropic (platform), local | Yes | OpenAI live. Anthropic blocked (no key) | P-3 |
 | Enterprise SSO | Yes: generic OIDC with PKCE; domain verification by operator | Yes, against a fake IdP signing real RS256 tokens | Google discovery verified. Full login BLOCKED | P-7 |
 | SCIM provisioning | **Partial:** SCIM 2.0 Users. No Groups | Yes, protocol tests | BLOCKED (no IdP tenant) | P-7, P-8 |
 | Optional external connectors | Yes: Google Drive, Slack, MCP. Each off unless configured | Mocked (Drive, Slack). MCP real | MCP yes. Drive and Slack error path only | none |
-| Deployment portability | Yes: env config, four deployment models, customer worker package | Yes: smoke suite, clean-volume deploy | Yes, production stack. Air-gapped not end to end | P-1, P-4 |
+| Deployment portability | Yes: env config, four deployment models, customer worker package | Yes: smoke suite, clean-volume deploy | Yes, production stack. Air-gapped not end to end | P-1 (fixed), P-4 |
 
 ### 2.2 What is genuinely supported, and what isn't
 
@@ -223,7 +225,7 @@ Frontend filtering is never relied on: the sweep calls the API directly.
 - **Usage:** recorded with `billed_to = workspace_key` and kept out of platform quotas.
 - **Cost:** no money amounts are calculated (tokens only).
 
-**Findings:** **P-1**, P-3, P-12.
+**Findings:** P-1 (fixed), P-3, P-12.
 
 ## 7. Authentication, identity and provisioning
 
@@ -295,7 +297,7 @@ An unavailable optional integration doesn't affect unrelated features:
   - The production stack, smoke tests, TLS and clean-volume deployment were verified (production-readiness doc 06).
   - Air-gapped operation hasn't been tested end to end.
 
-**Finding:** P-1. In a portable, gateway-based deployment, BYOK traffic silently follows the gateway setting.
+**Finding:** P-1 (fixed). In a gateway-based deployment, BYOK traffic used to follow the platform's gateway setting. It now always goes to OpenAI.
 
 ## 10. Three pillars on one platform
 
@@ -318,7 +320,7 @@ None of these were changed in this audit.
 
 | ID | Severity | Location | Current behaviour | Principle | Risk | Recommended correction | Affects |
 |---|---|---|---|---|---|---|---|
-| **P-1** | **High, when `OPENAI_BASE_URL` is set** | `infrastructure/ai/factory.py:58` (`build`), `:131` (`validate`) | BYOK adapters are built with `base_url=None`. The OpenAI SDK then reads `OPENAI_BASE_URL` from the process environment. Reproduced: with it set, the client targets the gateway | Customer keys and prompts must go only to the customer's chosen provider | A customer's OpenAI key and prompts are sent to the operator's gateway instead of OpenAI. Applies to on-premises gateways and any SaaS deployment that sets it for platform traffic | Pass an explicit `base_url="https://api.openai.com/v1"` to every BYOK client, or the provider's own URL when OpenAI-compatible BYOK is added. Add a test that sets the variable | BYOK, intelligence, processing |
+| **P-1 — FIXED** | High, when `OPENAI_BASE_URL` is set | `infrastructure/ai/factory.py` (`build`, `validate`) | **Was:** BYOK adapters were built with `base_url=None`, so the OpenAI SDK read `OPENAI_BASE_URL` from the process environment and targeted the gateway. **Now:** all five clients (embeddings, chat, vision, speech, validation) use `OPENAI_API_URL`; `test_workspace_keys_never_follow_the_platform_gateway` fails on the old code and passes on the new | Customer keys and prompts must go only to the customer's chosen provider | A customer's OpenAI key and prompts are sent to the operator's gateway instead of OpenAI. Applies to on-premises gateways and any SaaS deployment that sets it for platform traffic | Pass an explicit `base_url="https://api.openai.com/v1"` to every BYOK client, or the provider's own URL when OpenAI-compatible BYOK is added. Add a test that sets the variable | BYOK, intelligence, processing |
 | P-2 | Medium (configurability) | `infrastructure/database/repositories/retrieval.py`; `models/processing.py:160` `Vector(1536)` | Vector search is pgvector inside the retrieval repository; no vector port. Fixed 1536-dimension column | Vector provider abstraction | Can't offer another vector store. BYOK embedding models must output 1536 dimensions | Keep pgvector. Document "location configurable, engine fixed". Add a `VectorIndex` port only when a second engine is committed (ADR 0010). Consider per-model dimensions | Intelligence |
 | P-3 | Medium (configurability) | `domain/ai/providers.py` | BYOK accepts only `openai`. Anthropic, Azure OpenAI, Google, Mistral and OpenAI-compatible are "planned" and refused, though the platform supports Anthropic and compatible gateways | AI provider abstraction | Customers on Azure OpenAI or a private gateway can't bring their key | Add Azure OpenAI and OpenAI-compatible with an admin host allow-list and SSRF checks (as ADR 0019 plans), then Anthropic chat | BYOK |
 | P-4 | Low | `application/infrastructure/resolver.py:35-47`; also `sso_service.py`, `connectors/*`, `signing/*` | Application modules import infrastructure factories directly (storage factory, SSRF, vault, OIDC, PDF engine). No vendor SDK is imported in domain or application | Layering (ADR 0001; ADR 0010 covers only persistence) | Adding a provider touches the application layer; harder to fake in tests | Inject a `StorageFactory` port, the cipher and an OIDC port from the container | Storage, identity, signing |
@@ -341,7 +343,7 @@ None of these were changed in this audit.
 | 2 | Independent document identity and chunk relationships | Yes | Met: chunks keyed to document, version and workspace; retrieval uses the current version only |
 | 3 | Configurable storage architecture | Yes | Met. Platform storage S3-API only (P-6) |
 | 4 | Configurable database and vector architecture | Yes | Database: met. Vector: partial (P-2) |
-| 5 | Customer-owned AI keys | Yes | Met. OpenAI only (P-3); **P-1 to fix** |
+| 5 | Customer-owned AI keys | Yes | Met. OpenAI only (P-3); P-1 fixed |
 | 6 | Tenant-aware credential selection | Yes | Met, with a new test that includes concurrency |
 | 7 | Enterprise authentication and provisioning | Yes | OIDC and SCIM Users met. Groups and SAML missing (P-7) |
 | 8 | Optional integrations degrade gracefully | Yes | Met (§8) |
@@ -356,7 +358,7 @@ None of these were changed in this audit.
 | New `test_byok_tenant_selection.py` (2 tests) plus `test_byok_api.py` (8) | **10 passed** |
 | Mutation check: the fake ignores the key | Both new tests **fail**, as they should |
 | 10 unit files: config, storage, infrastructure profiles, vault, LLM, Anthropic, speech, MFA policy, signing domain, signing PDF | **216 passed** |
-| `OPENAI_BASE_URL` with `base_url=None` (P-1) | Client targets the gateway URL |
+| `OPENAI_BASE_URL` with `base_url=None` (P-1) | Client targets the gateway URL. After the fix, the factory test sees only `api.openai.com` |
 | Shared DB tables without `workspace_id` | Identity and catalog tables only (§3) |
 
 Not run here:

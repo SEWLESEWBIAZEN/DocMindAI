@@ -25,6 +25,11 @@ from documind.infrastructure.speech.openai_provider import OpenAISpeechProvider
 
 logger = logging.getLogger(__name__)
 
+#: Where workspace OpenAI keys are sent. Always explicit: given no ``base_url``, the
+#: OpenAI SDK reads ``OPENAI_BASE_URL`` from the environment, which operators set for
+#: the platform's own gateway. A customer's key must never follow that setting.
+OPENAI_API_URL = "https://api.openai.com/v1"
+
 
 class ProviderAdapterFactory:
     def __init__(
@@ -69,6 +74,7 @@ class ProviderAdapterFactory:
                 provider,
                 OpenAIEmbeddingProvider(
                     api_key=secret,
+                    base_url=OPENAI_API_URL,
                     model=models[Capability.EMBEDDING],
                     dimensions=s.embedding_dimensions,
                     timeout_seconds=s.embedding_timeout_seconds,
@@ -81,6 +87,7 @@ class ProviderAdapterFactory:
                 provider,
                 OpenAIChatProvider(
                     api_key=secret,
+                    base_url=OPENAI_API_URL,
                     model=models[Capability.CHAT],
                     timeout_seconds=s.llm_timeout_seconds,
                     max_retries=s.llm_max_retries,
@@ -94,6 +101,7 @@ class ProviderAdapterFactory:
                 provider,
                 OpenAIImageDescriber(
                     api_key=secret,
+                    base_url=OPENAI_API_URL,
                     model=models[Capability.VISION],
                     timeout_seconds=s.llm_timeout_seconds,
                     http_client=http,
@@ -102,6 +110,7 @@ class ProviderAdapterFactory:
             )
         speech = OpenAISpeechProvider(
             api_key=secret,
+            base_url=OPENAI_API_URL,
             stt_model=models[Capability.SPEECH_TO_TEXT],
             tts_model=models[Capability.TEXT_TO_SPEECH],
             default_voice=s.tts_voice,
@@ -129,7 +138,11 @@ class ProviderAdapterFactory:
         models = self.models(provider, options)
         required = (models[Capability.EMBEDDING], models[Capability.CHAT])
         client = openai.AsyncOpenAI(
-            api_key=secret, timeout=15.0, max_retries=1, http_client=self._http()
+            api_key=secret,
+            base_url=OPENAI_API_URL,
+            timeout=15.0,
+            max_retries=1,
+            http_client=self._http(),
         )
         try:
             for model in required:
