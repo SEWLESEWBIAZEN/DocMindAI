@@ -209,6 +209,20 @@ class Settings(BaseSettings):
     # How often a running stream checks for a cancel request.
     chat_cancel_poll_seconds: float = Field(default=0.5, gt=0, le=10)
 
+    # --- Conversational memory (ADR 0042) -----------------------------------
+    # Notice statements worth remembering and corrections of answers, and use what
+    # members chose to remember when answering. Off: nothing is noticed or used.
+    learning_enabled: bool = True
+    # Let the workspace's own chat model reword what was noticed (one short call per
+    # noticed statement, billed like answers). Rules alone work without it.
+    learning_model_refinement: bool = False
+    # What happens to a memory when the conversation it came from is deleted:
+    # "keep" (the member chose it; only the link goes) or "forget".
+    learning_source_deletion_policy: Literal["keep", "forget"] = "keep"
+    # At most this many memories, and this many tokens of them, per answer.
+    memory_context_max_items: int = Field(default=8, ge=0, le=50)
+    memory_context_max_tokens: int = Field(default=600, ge=0, le=5000)
+
     # --- Structured extraction and deadlines (ADR 0034) ---------------------
     extraction_max_documents: int = Field(default=20, ge=1, le=200)
     extraction_window_tokens: int = Field(default=6000, ge=500, le=100_000)

@@ -48,6 +48,7 @@ from documind.domain.errors import (
 )
 from documind.domain.identity.permissions import Permission
 from documind.domain.identity.policies import WorkspaceContext
+from documind.domain.learning.recall import MemoryContext
 from documind.domain.processing.errors import (
     PermanentProcessingError,
     ProcessingError,
@@ -127,6 +128,8 @@ class AnswerRequest:
     top_k: int | None = None
     history: Sequence[Turn] = ()
     allow_web_search: bool = False
+    #: Saved knowledge and memories chosen for this answer (ADR 0042), if any.
+    memory: MemoryContext | None = None
 
 
 @dataclass(slots=True)
@@ -141,6 +144,7 @@ class PreparedAnswer:
     scope_documents: tuple[ScopedDocument, ...] = ()
     allow_web_search: bool = False
     used_web_search: bool = False
+    memory: MemoryContext | None = None
 
 
 def _without_sentinel(text: str) -> str:
@@ -162,8 +166,14 @@ def _llm_unavailable(exc: ProcessingError) -> ServiceUnavailableError:
 
 def _has_context(prep: PreparedAnswer) -> bool:
     """Something for the model to answer from: passages, or (for questions about the
-    documents themselves, which match no passage) the list of documents."""
-    return bool(prep.context.sources) or (not prep.used_web_search and bool(prep.retrieval.library))
+    documents themselves, which match no passage) the list of documents, or saved
+    workspace knowledge relevant to the question. Personal memories alone are not:
+    they shape how to answer, not what."""
+    if prep.context.sources:
+        return True
+    if prep.used_web_search:
+        return False
+    return bool(prep.retrieval.library) or bool(prep.memory and prep.memory.workspace)
 
 
 class RAGOrchestrator:
@@ -225,6 +235,7 @@ class RAGOrchestrator:
             started=started,
             scope_documents=retrieval.scoped_documents,
             allow_web_search=request.allow_web_search,
+            memory=request.memory,
         )
 
     def _finish(
@@ -259,7 +270,9 @@ class RAGOrchestrator:
             warnings=tuple(prep.retrieval.warnings),
             model=model,
             prompt_version=(
-                self._prompts.web_version if prep.used_web_search else self._prompts.version
+                self._prompts.web_version
+                if prep.used_web_search
+                else self._prompts.version_for(prep.memory)
             ),
             retrieval_mode=prep.retrieval.mode,
             usage=AnswerUsage(
@@ -284,6 +297,7 @@ class RAGOrchestrator:
             scope_titles=tuple(d.title for d in prep.scope_documents),
             library=prep.retrieval.library,
             library_total=prep.retrieval.library_total,
+            memory=prep.memory,
         )
 
     def _can_web_fallback(self, prep: PreparedAnswer) -> bool:

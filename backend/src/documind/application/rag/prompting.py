@@ -7,11 +7,15 @@ from collections.abc import Sequence
 from datetime import UTC
 
 from documind.application.ports import ChatMessage
+from documind.domain.learning.recall import MemoryContext, memory_blocks
 from documind.domain.processing.tokens import estimate_tokens
 from documind.domain.rag.context import neutralize
 from documind.domain.rag.models import BuiltContext, LibraryDocument, Turn
 from documind.domain.rag.prompts import (
     LIBRARY_TEMPLATE,
+    MEMORY_ANSWER_INSTRUCTION,
+    MEMORY_PROMPT_VERSION,
+    MEMORY_RULES,
     PROMPT_VERSION,
     SCOPE_TEMPLATE,
     SYSTEM_PROMPT,
@@ -78,8 +82,15 @@ class PromptManager:
         scope_titles: Sequence[str] = (),
         library: Sequence[LibraryDocument] = (),
         library_total: int = 0,
+        memory: MemoryContext | None = None,
     ) -> list[ChatMessage]:
-        messages = [ChatMessage("system", SYSTEM_PROMPT)]
+        """``memory``: saved workspace knowledge and user memories chosen for this answer.
+
+        Without it the messages are exactly the plain grounded-answer prompt.
+        """
+        with_memory = memory is not None and not memory.empty
+        system = SYSTEM_PROMPT + MEMORY_RULES if with_memory else SYSTEM_PROMPT
+        messages = [ChatMessage("system", system)]
         for turn in history:
             messages.append(ChatMessage("user", neutralize(turn.question)))
             messages.append(ChatMessage("assistant", neutralize(strip_markers(turn.answer))))
@@ -90,13 +101,21 @@ class PromptManager:
             )
             scope_block = SCOPE_TEMPLATE.format(titles=lines)
         user = USER_TEMPLATE.format(
-            library_block=library_block(library, library_total),
+            library_block=memory_blocks(memory) + library_block(library, library_total),
             scope_block=scope_block,
             sources=context.text,
             question=neutralize(question.strip()),
         )
+        if with_memory:
+            user = user.replace(
+                "Answer the question using only the sources above and follow the rules.",
+                MEMORY_ANSWER_INSTRUCTION,
+            )
         messages.append(ChatMessage("user", user))
         return messages
+
+    def version_for(self, memory: MemoryContext | None) -> str:
+        return MEMORY_PROMPT_VERSION if memory is not None and not memory.empty else self.version
 
     def web_answer_messages(
         self,

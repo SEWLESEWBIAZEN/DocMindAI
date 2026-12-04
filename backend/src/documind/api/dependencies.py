@@ -31,6 +31,11 @@ from documind.application.identity.invitation_service import InvitationService
 from documind.application.identity.mfa_service import MfaService
 from documind.application.identity.workspace_service import WorkspaceService
 from documind.application.infrastructure.resolver import ResolvedInfrastructure
+from documind.application.learning.capture import LearningCapture
+from documind.application.learning.extraction import StatementRefiner
+from documind.application.learning.feedback import FeedbackService
+from documind.application.learning.retrieval import MemoryRetriever
+from documind.application.learning.service import MemoryService
 from documind.application.ports import EmailMessage, EmailSender, JobDispatcher
 from documind.application.processing.queries import ProcessingQueries
 from documind.application.processing.reindex import IndexFreshness
@@ -52,6 +57,7 @@ from documind.domain.errors import (
 from documind.domain.identity.policies import WorkspaceContext
 from documind.domain.integrations.api_keys import TOKEN_PREFIX as API_KEY_PREFIX
 from documind.domain.integrations.api_keys import permissions_for, route_allowed
+from documind.domain.learning.models import SourceDeletionPolicy
 from documind.infrastructure.database.dataplane_runtime import relay_outbox
 from documind.infrastructure.database.models import User
 
@@ -646,14 +652,47 @@ def get_answer_quality_service(session: DataSessionDep) -> AnswerQualityService:
 AnswerQualityServiceDep = Annotated[AnswerQualityService, Depends(get_answer_quality_service)]
 
 
+# --------------------------------------------------------------------------- #
+# Conversational memory (ADR 0042)
+# --------------------------------------------------------------------------- #
+
+
+def get_memory_service(
+    session: DataSessionDep, container: ContainerDep, meta: MetaDep
+) -> MemoryService:
+    policy = SourceDeletionPolicy(container.settings.learning_source_deletion_policy)
+    return MemoryService(session, meta, source_deletion_policy=policy)
+
+
+def get_feedback_service(session: DataSessionDep, meta: MetaDep) -> FeedbackService:
+    return FeedbackService(session, meta)
+
+
+MemoryServiceDep = Annotated[MemoryService, Depends(get_memory_service)]
+FeedbackServiceDep = Annotated[FeedbackService, Depends(get_feedback_service)]
+
+
 def get_conversation_service(
     session: DataSessionDep,
     container: ContainerDep,
     meta: MetaDep,
     orchestrator: RAGOrchestratorDep,
     infra: InfrastructureDep,
+    ai: WorkspaceAIDep,
+    memories: MemoryServiceDep,
 ) -> ConversationService:
     s = container.settings
+    capture = recall = None
+    if s.learning_enabled:
+        capture = LearningCapture(
+            session,
+            enabled=True,
+            refiner=StatementRefiner(ai.llm) if s.learning_model_refinement else None,
+            session_factory=infra.data_plane.sessions,
+        )
+        recall = MemoryRetriever(
+            session, max_items=s.memory_context_max_items, max_tokens=s.memory_context_max_tokens
+        )
     runner = ReplyRunner(
         orchestrator,
         ReplyFinalizer(infra.data_plane.sessions),
@@ -672,6 +711,9 @@ def get_conversation_service(
         runner=runner,
         cancellation=container.cancellation,
         stale_after_seconds=s.chat_stream_stale_seconds,
+        capture=capture,
+        recall=recall,
+        memories=memories,
     )
 
 

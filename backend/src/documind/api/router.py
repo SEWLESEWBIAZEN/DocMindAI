@@ -15,6 +15,7 @@ from documind.api.routes import (
     health,
     infrastructure,
     integrations,
+    learning,
     me,
     metrics,
     onboarding,
@@ -49,6 +50,7 @@ api_router.include_router(integrations.router)
 api_router.include_router(integrations.slack_router)
 api_router.include_router(conversations.router)
 api_router.include_router(conversations.quality_router)
+api_router.include_router(learning.router)
 api_router.include_router(agreements.router)
 api_router.include_router(sign.router)
 api_router.include_router(usage.router)

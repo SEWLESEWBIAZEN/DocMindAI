@@ -82,6 +82,7 @@ def victim(api: Api) -> dict[str, Any]:
     )
     assert version.status_code == 201, version.text
     agreement = draft(api, w, h, [("Vic Signer", "vic@outside.example", 1)])
+    learning = remembered(api, base, conv, h)
     return {
         "workspace_id": w,
         "headers": h,
@@ -98,9 +99,51 @@ def victim(api: Api) -> dict[str, Any]:
             "version_id": version.json()["id"],
             "agreement_id": agreement["id"],
             "recipient_id": agreement["recipients"][0]["id"],
+            **learning,
             "kind": "final",
             "provider": "openai",
         },
+    }
+
+
+def remembered(api: Api, base: str, conv: str, h: dict[str, str]) -> dict[str, str]:
+    """A memory, workspace knowledge, a pending suggestion, a correction and its check."""
+
+    def say(content: str) -> None:
+        r = api.client.post(
+            f"{base}/conversations/{conv}/messages", json={"content": content}, headers=h
+        )
+        assert r.status_code in (200, 201), r.text
+
+    def offered(scope: str) -> str:
+        items = api.client.get(
+            f"{base}/memory/suggestions", params={"conversation_id": conv}, headers=h
+        ).json()
+        return str(next(i["id"] for i in items if i["scope"] == scope))
+
+    say("Remember that I prefer concise answers with bullet points.")
+    memory = api.client.post(f"{base}/memory/suggestions/{offered('personal')}/remember", headers=h)
+    assert memory.status_code == 200, memory.text
+    say("Our procurement process requires two approvals for purchases above 10,000 euros.")
+    knowledge = api.client.post(
+        f"{base}/memory/suggestions/{offered('workspace')}/remember", headers=h
+    )
+    assert knowledge.status_code == 200, knowledge.text
+    say("That's wrong, you missed Halcyon.")
+    feedback = api.client.post(
+        f"{base}/memory/suggestions/{offered('feedback')}/send-correction", headers=h
+    )
+    assert feedback.status_code == 201, feedback.text
+    case = api.client.post(
+        f"{base}/learning/feedback/{feedback.json()['id']}/regressions", headers=h
+    )
+    assert case.status_code == 201, case.text
+    say("Our company policy is that every supplier contract needs legal review.")
+    return {
+        "memory_id": memory.json()["id"],
+        "suggestion_id": offered("workspace"),
+        "feedback_id": feedback.json()["id"],
+        "case_id": case.json()["id"],
     }
 
 
@@ -133,6 +176,7 @@ BODIES: dict[tuple[str, str], dict[str, Any]] = {
     },
     ("put", "/agreements/{agreement_id}/fields"): {"json": {"lock_version": 1, "fields": []}},
     ("post", "/agreements/{agreement_id}/void"): {"json": {"reason": "Pwned"}},
+    ("post", "/learning/feedback/{feedback_id}/review"): {"json": {"status": "rejected"}},
 }
 
 
@@ -169,6 +213,10 @@ def snapshot(api: Api, v: dict[str, Any]) -> dict[str, Any]:
         "agreement": api.client.get(
             f"{base}/agreements/{v['ids']['agreement_id']}", headers=h
         ).text,
+        "memories": api.client.get(f"{base}/memories", headers=h).text,
+        "knowledge": api.client.get(f"{base}/knowledge", headers=h).text,
+        "suggestions": api.client.get(f"{base}/memory/suggestions", headers=h).text,
+        "feedback": api.client.get(f"{base}/learning/feedback", headers=h).text,
     }
 
 

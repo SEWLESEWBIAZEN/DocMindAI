@@ -37,6 +37,9 @@ class Permission(StrEnum):
     AGREEMENTS_AUDIT_OWN = "agreements.audit_own"
     AGREEMENTS_AUDIT_ANY = "agreements.audit_any"
     SIGNING_TEMPLATES_MANAGE = "signing_templates.manage"
+    # Conversational memory (ADR 0042)
+    KNOWLEDGE_APPROVE = "knowledge.approve"
+    LEARNING_REVIEW = "learning.review"
 
 
 PERMISSION_DESCRIPTIONS: MappingProxyType[Permission, str] = MappingProxyType(
@@ -71,6 +74,10 @@ PERMISSION_DESCRIPTIONS: MappingProxyType[Permission, str] = MappingProxyType(
         Permission.AGREEMENTS_AUDIT_OWN: "View the audit trail of agreements you sent",
         Permission.AGREEMENTS_AUDIT_ANY: "View the audit trail of any agreement",
         Permission.SIGNING_TEMPLATES_MANAGE: "Manage signing templates",
+        Permission.KNOWLEDGE_APPROVE: (
+            "Approve, edit and remove what the assistant remembers for the whole workspace"
+        ),
+        Permission.LEARNING_REVIEW: "Review answer corrections and the checks proposed from them",
     }
 )
 
@@ -124,6 +131,8 @@ _ADMIN = _MEMBER | {
     Permission.AGREEMENTS_VOID_ANY,
     Permission.AGREEMENTS_AUDIT_ANY,
     Permission.SIGNING_TEMPLATES_MANAGE,
+    Permission.KNOWLEDGE_APPROVE,
+    Permission.LEARNING_REVIEW,
 }
 _OWNER = frozenset(Permission)
 
