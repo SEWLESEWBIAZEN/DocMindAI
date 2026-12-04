@@ -94,6 +94,7 @@ export async function registerAndSignIn(page: Page, baseURL: string, name: strin
 export async function workspaceNavLink(page: Page, name: string): Promise<Locator> {
   const nav = page.getByRole('navigation', { name: 'Main' })
   const toggle = nav.getByRole('button', { name: /^(Workspace|Organization)$/ })
+  await nav.getByRole('link', { name: 'Home', exact: true }).waitFor() // the sidebar has rendered
   if ((await toggle.count()) > 0 && (await toggle.getAttribute('aria-expanded')) === 'false') await toggle.click()
   return nav.getByRole('link', { name, exact: true })
 }
