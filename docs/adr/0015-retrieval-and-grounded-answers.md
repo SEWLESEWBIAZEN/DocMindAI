@@ -64,3 +64,17 @@ needs `conversations.use` and `documents.read`. Viewers have both.
   the final answer from the completion event.
 - Figure and chart descriptions (ADR 0011) need a vision-capable model call per image. They move to
   Phase 6b together with the other accessibility features.
+
+## Amendment: the document list (`rag-answer-v4`)
+
+Passages alone can't answer questions about the documents themselves ("which did I upload most
+recently?"): no passage says when it was uploaded. Every question now also carries a
+`<document_library>` block: the 20 newest documents the asker may see within the chat's selection
+(newest upload first), each with its title, upload time in UTC, whether the asker uploaded it, and
+its processing status, plus the total. It uses the same visibility filter as retrieval, so restricted
+collections stay hidden from non-members. Rule 11 tells the model to answer such questions from the
+list, without citation numbers, and never to read content into it. When no passage matches but the
+list isn't empty, the model is still called, so these questions don't end as "couldn't find".
+The cost: in a workspace with documents, a question matching no passage now takes one model call
+(it used to be answered without one).
+Titles are neutralised like source text.

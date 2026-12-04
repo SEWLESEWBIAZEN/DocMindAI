@@ -224,7 +224,7 @@ Tests: 236 unit and 116 integration tests (backend), including a real Celery wor
 | Hybrid search (vector + keyword) | [x] | Migration `0006` (generated `tsvector` + GIN); RRF fusion; exact-identifier test; `-term` exclusion test |
 | Document / collection scoping | [x] | Filters validated first (foreign or unknown id → 404); warnings for selected archived or unready documents |
 | Context builder | [x] | Numbered `<source>` blocks, token budget, near-duplicate skip, escaping and tag neutralization (`test_rag_domain.py`) |
-| Prompt manager (versioned) | [x] | `rag-answer-v1`, returned with every answer; system prompt sent unchanged (integration test) |
+| Prompt manager (versioned) | [x] | `rag-answer-v4` (v4 adds the document list, ADR 0015), returned with every answer; system prompt sent unchanged (integration test) |
 | LLM provider abstraction | [x] | `LLMProvider` port; OpenAI Chat Completions adapter (mocked HTTP: generate, SSE stream with usage, error classes); offline extractive provider |
 | Citation resolver | [x] | Markers verified against the sources sent; invalid markers removed; excerpt, page and section labels |
 | Speakable citation labels (ADR 0011) | [x] | `spoken_label`: "MSA, pages 14 to 15" |

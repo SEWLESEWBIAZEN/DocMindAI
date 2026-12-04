@@ -1,6 +1,7 @@
 import uuid
 from collections.abc import AsyncIterator, Sequence
 from dataclasses import replace
+from datetime import UTC, datetime
 from typing import Any, cast
 
 import pytest
@@ -33,7 +34,7 @@ from documind.domain.errors import PermissionDeniedError, ServiceUnavailableErro
 from documind.domain.identity.permissions import Permission
 from documind.domain.processing.errors import TransientProcessingError
 from documind.domain.rag.context import build_context
-from documind.domain.rag.models import RetrievedChunk
+from documind.domain.rag.models import LibraryDocument, RetrievedChunk
 from documind.domain.rag.prompts import (
     INSUFFICIENT_CONTEXT_ANSWER,
     INSUFFICIENT_CONTEXT_SENTINEL,
@@ -104,16 +105,27 @@ class FakeRetrieval:
         warnings: Sequence[SearchWarning] = (),
         *,
         scoped: Sequence[ScopedDocument] = (),
+        library: Sequence[LibraryDocument] = (),
     ) -> None:
         self.chunks = chunks
         self.warnings = list(warnings)
         self.scoped = tuple(scoped)
+        self.library = tuple(library)
         self.calls: list[dict[str, Any]] = []
 
     async def retrieve(self, ctx: Any, query: str, **kwargs: Any) -> RetrievalResult:
         self.calls.append({"query": query, **kwargs})
         scoped = self.scoped if kwargs.get("cover_all_documents") else ()
-        return RetrievalResult(self.chunks, self.warnings, "hybrid", "emb-model", 7, scoped)
+        return RetrievalResult(
+            self.chunks,
+            self.warnings,
+            "hybrid",
+            "emb-model",
+            7,
+            scoped,
+            self.library,
+            len(self.library),
+        )
 
 
 class ScriptedLLM:
@@ -210,6 +222,40 @@ class TestAnswer:
         assert result.answer == INSUFFICIENT_CONTEXT_ANSWER
         assert result.model is None
         assert llm.calls == []
+
+    async def test_questions_about_the_documents_use_the_library(self) -> None:
+        """No passage matches "which did I upload last?"; the document list answers it."""
+        library = [
+            LibraryDocument(
+                "The-ONE-Thing", datetime(2026, 12, 3, 18, 42, tzinfo=UTC), "ready", True
+            ),
+            LibraryDocument("CV 2023", datetime(2026, 11, 2, 9, 5, tzinfo=UTC), "ready", False),
+        ]
+        llm = ScriptedLLM("Your most recent upload is The-ONE-Thing (3 December 2026).")
+        result = await orchestrator(FakeRetrieval([], library=library), llm).answer(
+            cast(Any, Ctx()), "Which document did I upload most recently?"
+        )
+        assert result.status == "grounded"
+        assert result.answer.startswith("Your most recent upload is The-ONE-Thing")
+        assert result.citations == ()
+        prompt = llm.calls[0][-1].content
+        assert '<document_library total="2" shown="2">' in prompt
+        assert "1. The-ONE-Thing | uploaded 2026-12-03 18:42 UTC by you | ready" in prompt
+        assert "2. CV 2023 | uploaded 2026-11-02 09:05 UTC by another member | ready" in prompt
+        assert prompt.index("<document_library") < prompt.index("<sources>")
+
+        streamed = ScriptedLLM(pieces=["Your most recent upload ", "is The-ONE-Thing."])
+        events = [
+            e
+            async for e in await orchestrator(FakeRetrieval([], library=library), streamed).stream(
+                cast(Any, Ctx()), "Which document did I upload most recently?"
+            )
+        ]
+        final = events[-1]
+        assert isinstance(final, AnswerCompleted)
+        assert final.result.status == "grounded"
+        assert final.result.answer == "Your most recent upload is The-ONE-Thing."
+        assert "<document_library" in streamed.calls[0][-1].content
 
     async def test_sentinel_becomes_insufficient_without_citations(self) -> None:
         llm = ScriptedLLM(f"{INSUFFICIENT_CONTEXT_SENTINEL} The sources only cover renewal [1].")
