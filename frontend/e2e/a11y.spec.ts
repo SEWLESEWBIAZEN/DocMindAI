@@ -72,7 +72,7 @@ test('every page passes axe in light and dark mode', async ({ page, baseURL }) =
   const nav = page.getByRole('navigation', { name: 'Main' })
   await expect(nav.getByRole('link', { name: 'Documents' })).toBeVisible()
   expect((await nav.boundingBox())?.width).toBeLessThan(80) // icons only; labels are for screen readers
-  await expect(page.getByRole('button', { name: 'New conversation' })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Create new' })).toBeVisible()
   await audit(page, 'collapsed sidebar', found)
   await expand.click()
   await expect(page.getByRole('button', { name: 'Collapse sidebar' })).toBeVisible()

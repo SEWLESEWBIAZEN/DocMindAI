@@ -10,7 +10,7 @@ import { execFileSync } from 'node:child_process'
 import AxeBuilder from '@axe-core/playwright'
 import { expect, test, type Page } from '@playwright/test'
 
-import { PASSWORD, registerAndSignIn, totp, uniqueEmail } from './support.ts'
+import { PASSWORD, registerAndSignIn, totp, uniqueEmail, workspaceNavLink } from './support.ts'
 
 const BACKEND = process.env.E2E_BACKEND_CONTAINER ?? 'documind-backend-1'
 
@@ -22,7 +22,7 @@ async function accessible(page: Page) {
 test('API keys and the MCP server', async ({ page, baseURL }) => {
   test.setTimeout(180_000)
   await registerAndSignIn(page, baseURL ?? 'http://localhost:5173', 'Ivy Integrate', uniqueEmail('integrate'))
-  await page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Integrations' }).click()
+  await (await workspaceNavLink(page, 'Integrations')).click()
   await expect(page.getByRole('heading', { level: 1, name: 'Integrations' })).toBeVisible()
   await expect(page.getByRole('heading', { name: 'Integrations are included from the Pro plan' })).toBeVisible()
   await accessible(page)
@@ -41,7 +41,7 @@ test('API keys and the MCP server', async ({ page, baseURL }) => {
   await page.getByRole('button', { name: 'Turn on 2FA' }).click()
   await page.getByRole('button', { name: "I've saved them" }).click()
 
-  await page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Integrations' }).click()
+  await (await workspaceNavLink(page, 'Integrations')).click()
   await page.reload() // the plan changed outside the app
   await expect(page.getByText("Slack isn't set up on this DocuMind server yet.")).toBeVisible()
   const mcpUrl = await page.getByLabel('MCP server URL').innerText()

@@ -3,6 +3,7 @@
 from fastapi import APIRouter
 
 from documind.api.routes import (
+    agreements,
     ai_providers,
     auth,
     billing,
@@ -18,6 +19,7 @@ from documind.api.routes import (
     metrics,
     onboarding,
     rag,
+    sign,
     sso,
     usage,
     voice,
@@ -47,6 +49,8 @@ api_router.include_router(integrations.router)
 api_router.include_router(integrations.slack_router)
 api_router.include_router(conversations.router)
 api_router.include_router(conversations.quality_router)
+api_router.include_router(agreements.router)
+api_router.include_router(sign.router)
 api_router.include_router(usage.router)
 api_router.include_router(billing.public_router)
 api_router.include_router(billing.router)

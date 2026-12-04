@@ -6,7 +6,7 @@
 import AxeBuilder from '@axe-core/playwright'
 import { expect, test, type Page } from '@playwright/test'
 
-import { registerAndSignIn, uniqueEmail } from './support.ts'
+import { registerAndSignIn, uniqueEmail, workspaceNavLink } from './support.ts'
 
 const TAGS = ['wcag2a', 'wcag2aa', 'wcag21aa', 'wcag22aa']
 
@@ -37,7 +37,7 @@ test('public pricing page lists tiers, prices and custom infrastructure', async 
 
 test('owners see plans in the app and are sent to Stripe Checkout', async ({ page, baseURL }) => {
   await registerAndSignIn(page, baseURL ?? 'http://localhost:5173', 'Bea Billing', uniqueEmail('billing'))
-  await page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Billing' }).click()
+  await (await workspaceNavLink(page, 'Billing')).click()
   await expect(page.getByRole('heading', { level: 1, name: 'Billing' })).toBeVisible()
   await expect(page.getByRole('heading', { name: /Free plan/ })).toBeVisible()
   await expect(page.getByText("Online payments aren't set up on this server.")).toBeVisible()

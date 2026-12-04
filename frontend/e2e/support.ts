@@ -1,6 +1,6 @@
 import { createHmac } from 'node:crypto'
 
-import type { Page } from '@playwright/test'
+import type { Locator, Page } from '@playwright/test'
 
 export const MAILPIT = process.env.E2E_MAILPIT_URL ?? 'http://localhost:8025'
 export const PASSWORD = 'correct horse battery staple'
@@ -88,4 +88,13 @@ export async function registerAndSignIn(page: Page, baseURL: string, name: strin
   await page.getByLabel('Password', { exact: true }).fill(PASSWORD)
   await page.getByRole('button', { name: 'Sign in', exact: true }).click()
   await page.waitForURL(/\/w\/[^/]+\/dashboard/)
+}
+
+/** A link in the sidebar's Workspace or Organization group, which starts closed: open it first. */
+export async function workspaceNavLink(page: Page, name: string): Promise<Locator> {
+  const nav = page.getByRole('navigation', { name: 'Main' })
+  const toggle = nav.getByRole('button', { name: /^(Workspace|Organization)$/ })
+  await nav.getByRole('link', { name: 'Home', exact: true }).waitFor() // the sidebar has rendered
+  if ((await toggle.count()) > 0 && (await toggle.getAttribute('aria-expanded')) === 'false') await toggle.click()
+  return nav.getByRole('link', { name, exact: true })
 }

@@ -37,10 +37,12 @@ from documind.application.processing.reindex import IndexFreshness
 from documind.application.rag import factory as rag_factory
 from documind.application.rag.orchestrator import RAGOrchestrator
 from documind.application.rag.retrieval import RetrievalService
+from documind.application.signing.agreement_service import AgreementService
+from documind.application.signing.common import NoDispatch, SigningDispatch
 from documind.container import Container, plan_changed
 from documind.core.config import Settings
 from documind.core.logging import get_request_id
-from documind.domain.billing.plans import Capability
+from documind.domain.billing.plans import Capability, Entitlements
 from documind.domain.errors import (
     AuthenticationError,
     NotFoundError,
@@ -674,3 +676,44 @@ def get_conversation_service(
 
 
 ConversationServiceDep = Annotated[ConversationService, Depends(get_conversation_service)]
+
+
+# --------------------------------------------------------------------------- #
+# DocuMind Sign (ADR 0041)
+# --------------------------------------------------------------------------- #
+
+
+async def entitlements_for(
+    container: Container, session: AsyncSession, workspace_id: uuid.UUID
+) -> Entitlements:
+    if container.entitlements is not None:
+        return await container.entitlements.entitlements(workspace_id)
+    return await BillingService(session).entitlements(workspace_id)
+
+
+def signing_dispatch(container: Container) -> SigningDispatch:
+    return cast(SigningDispatch, container.signing_dispatch) or NoDispatch()
+
+
+async def get_agreement_service(
+    ctx: WorkspaceCtx,
+    data: DataSessionDep,
+    control: SessionDep,
+    container: ContainerDep,
+    infra: InfrastructureDep,
+    meta: MetaDep,
+) -> AgreementService:
+    return AgreementService(
+        data,
+        control,
+        settings=container.settings,
+        storage=infra.storage,
+        entitlements=await entitlements_for(container, control, ctx.workspace_id),
+        processing_mode=infra.config.processing.mode,
+        dispatch=signing_dispatch(container),
+        limiter=container.rate_limiter,
+        meta=meta,
+    )
+
+
+AgreementServiceDep = Annotated[AgreementService, Depends(get_agreement_service)]

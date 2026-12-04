@@ -20,6 +20,9 @@ CONNECTOR_SCHEDULE_TASK = "documind.schedule_connector_syncs"
 SLACK_ANSWER_TASK = "documind.slack_answer"
 DATA_EXPORT_TASK = "documind.build_data_export"
 EXPORT_SWEEP_TASK = "documind.sweep_data_exports"
+SIGNING_NOTIFY_TASK = "documind.signing_notify"
+SIGNING_FINALIZE_TASK = "documind.signing_finalize"
+SIGNING_SWEEP_TASK = "documind.signing_sweep"
 
 
 def create_celery(settings: Settings) -> Celery:
@@ -73,6 +76,12 @@ def create_celery(settings: Settings) -> Celery:
                 "task": EXPORT_SWEEP_TASK,
                 "schedule": 3600.0,
                 "options": {"queue": QUEUE, "expires": 3600},
+            },
+            # DocuMind Sign (ADR 0041): due emails, stuck finalizations, expired agreements.
+            "signing-sweep": {
+                "task": SIGNING_SWEEP_TASK,
+                "schedule": float(settings.signing_sweep_interval_seconds),
+                "options": {"queue": QUEUE, "expires": settings.signing_sweep_interval_seconds},
             },
             # Subscription quantity follows the member count (ADR 0032). No-op without Stripe.
             "sync-billing-seats": {

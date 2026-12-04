@@ -1,7 +1,7 @@
 import AxeBuilder from '@axe-core/playwright'
 import { expect, test, type Page } from '@playwright/test'
 
-import { PASSWORD, codeFromEmail, linkFromEmail, local, registerAndSignIn, totp, uniqueEmail } from './support.ts'
+import { PASSWORD, codeFromEmail, linkFromEmail, local, registerAndSignIn, totp, uniqueEmail, workspaceNavLink } from './support.ts'
 
 const SHOTS = process.env.E2E_SCREENSHOTS
 
@@ -132,10 +132,10 @@ test('complete journey: sign up, upload, ask with citations, team, 2FA', async (
   await expect(page.getByRole('cell', { name: /^Casey Colleague/ })).toBeVisible()
 
   // --- usage and settings (owner) ---------------------------------------------
-  await page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Usage' }).click()
+  await (await workspaceNavLink(page, 'Usage')).click()
   await expect(page.getByText('Questions per day')).toBeVisible()
   await expectAccessible(page, 'usage')
-  await page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Settings' }).click()
+  await (await workspaceNavLink(page, 'Settings')).click()
   await expect(page.getByRole('heading', { name: 'Audit log' })).toBeVisible()
 
   // --- 2FA, then a 2FA-protected delete in the personal workspace ---------------

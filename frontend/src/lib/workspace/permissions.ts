@@ -21,9 +21,22 @@ export type Permission =
   | 'billing.manage'
   | 'ai_providers.manage'
   | 'infrastructure.manage'
+  | 'agreements.read'
+  | 'agreements.create'
+  | 'agreements.void_own'
+  | 'agreements.void_any'
+  | 'agreements.audit_own'
+  | 'agreements.audit_any'
 
-const VIEWER: Permission[] = ['workspace.read', 'members.read', 'documents.read', 'conversations.use']
-const MEMBER: Permission[] = [...VIEWER, 'documents.write', 'documents.archive_own']
+const VIEWER: Permission[] = ['workspace.read', 'members.read', 'documents.read', 'conversations.use', 'agreements.read']
+const MEMBER: Permission[] = [
+  ...VIEWER,
+  'documents.write',
+  'documents.archive_own',
+  'agreements.create',
+  'agreements.void_own',
+  'agreements.audit_own',
+]
 const ADMIN: Permission[] = [
   ...MEMBER,
   'workspace.update',
@@ -34,6 +47,8 @@ const ADMIN: Permission[] = [
   'documents.archive_any',
   'documents.delete',
   'ai_providers.manage',
+  'agreements.void_any',
+  'agreements.audit_any',
 ]
 const OWNER: Permission[] = [...ADMIN, 'billing.manage', 'infrastructure.manage']
 

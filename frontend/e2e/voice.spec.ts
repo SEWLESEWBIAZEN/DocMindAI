@@ -1,7 +1,7 @@
 import AxeBuilder from '@axe-core/playwright'
 import { expect, test, type Page } from '@playwright/test'
 
-import { registerAndSignIn, uniqueEmail } from './support.ts'
+import { registerAndSignIn, uniqueEmail, workspaceNavLink } from './support.ts'
 
 /**
  * Voice journey (ADR 0011). Headless Chromium has no voices or microphone, so
@@ -140,7 +140,7 @@ test('voice: dictate, hear cited answers, listen to documents, spoken confirmati
   await page.getByRole('button', { name: 'Cancel' }).click()
 
   // An admin turns voice off for the workspace: the voice controls disappear.
-  await nav.getByRole('link', { name: 'Settings' }).click()
+  await (await workspaceNavLink(page, 'Settings')).click()
   await page.getByRole('radio', { name: /^Off/ }).check()
   await expect(page.getByText('Voice policy updated.')).toBeVisible()
   await nav.getByRole('link', { name: 'Ask' }).click()

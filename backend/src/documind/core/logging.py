@@ -51,8 +51,8 @@ def _extra_fields(record: logging.LogRecord) -> dict[str, Any]:
 _REDACTIONS: tuple[tuple[re.Pattern[str], str], ...] = (
     # Provider API keys (OpenAI style), including masked forms from provider errors.
     (re.compile(r"\bsk-[A-Za-z0-9_*\-]{8,}"), "sk-[REDACTED]"),
-    # DocuMind tokens: customer workers, workspace API keys, SCIM.
-    (re.compile(r"\b(dmw|dmk|dmscim)_[A-Za-z0-9_\-]{10,}"), r"\1_[REDACTED]"),
+    # DocuMind tokens: customer workers, workspace API keys, SCIM, signing links and sessions.
+    (re.compile(r"\b(dmw|dmk|dmscim|dms)_[A-Za-z0-9_\-]{10,}"), r"\1_[REDACTED]"),
     # Stripe secret and restricted keys, webhook signing secrets; Slack tokens.
     (re.compile(r"\b(sk|rk)_(live|test)_[A-Za-z0-9]{8,}"), r"\1_\2_[REDACTED]"),
     (re.compile(r"\bwhsec_[A-Za-z0-9]{8,}"), "whsec_[REDACTED]"),

@@ -218,6 +218,31 @@ class Settings(BaseSettings):
     extraction_stale_seconds: int = Field(default=900, ge=60, le=86_400)
     deadline_reminder_interval_seconds: int = Field(default=3600, ge=60, le=86_400)
 
+    # --- DocuMind Sign (docs/documind-sign/02-technical-design.md) ----------
+    # How long an emailed signing link works, and a portal session after opening it.
+    signing_link_ttl_days: int = Field(default=30, ge=1, le=365)
+    signing_session_minutes: int = Field(default=120, ge=5, le=24 * 60)
+    # Agreements expire this many days after sending unless the sender picks a date.
+    signing_default_expiry_days: int = Field(default=30, ge=1, le=365)
+    signing_max_pdf_bytes: int = Field(default=25 * 1024 * 1024, ge=1024, le=200 * 1024 * 1024)
+    signing_max_pages: int = Field(default=500, ge=1, le=2000)
+    # Hard cap regardless of plan.
+    signing_max_recipients: int = Field(default=50, ge=1, le=200)
+    signing_max_fields: int = Field(default=500, ge=1, le=5000)
+    signing_finalize_max_attempts: int = Field(default=5, ge=1, le=20)
+    signing_finalize_lease_seconds: int = Field(default=600, ge=60, le=3600)
+    signing_notification_max_attempts: int = Field(default=5, ge=1, le=20)
+    signing_sweep_interval_seconds: int = Field(default=120, ge=30, le=3600)
+    rate_limit_signing_per_ip: int = Field(default=30, ge=1)
+    rate_limit_signing_per_token: int = Field(default=10, ge=1)
+    rate_limit_signing_window_seconds: int = Field(default=600, ge=1)
+    rate_limit_signing_resend_per_recipient: int = Field(default=3, ge=1)
+    rate_limit_signing_resend_window_seconds: int = Field(default=3600, ge=1)
+    # C1: signing evidence is deleted with its workspace. Keeping it longer needs an
+    # approved legal basis, referenced here; until then the value must stay 0.
+    signing_retain_after_workspace_deletion_days: int = Field(default=0, ge=0)
+    signing_retention_legal_basis_ref: str | None = None
+
     # --- Connectors (ADR 0035) ----------------------------------------------
     # Google OAuth client (Web application) for the Google Drive connector.
     # Redirect URI to register: {PUBLIC_APP_URL}/api/v1/connectors/google-drive/callback
@@ -537,6 +562,23 @@ class Settings(BaseSettings):
             raise ValueError("EMBEDDING_PROVIDER=local is for development only")
         if self.llm_provider == "local":
             raise ValueError("LLM_PROVIDER=local is for development only")
+        return self
+
+    @model_validator(mode="after")
+    def _validate_signing_retention(self) -> Settings:
+        if (
+            self.signing_retain_after_workspace_deletion_days
+            and not (self.signing_retention_legal_basis_ref or "").strip()
+        ):
+            raise ValueError(
+                "SIGNING_RETAIN_AFTER_WORKSPACE_DELETION_DAYS must stay 0 until a legal review "
+                "approves retention; set SIGNING_RETENTION_LEGAL_BASIS_REF to that decision"
+            )
+        if self.signing_retain_after_workspace_deletion_days:
+            raise ValueError(
+                "Keeping signing evidence after workspace deletion is not built yet "
+                "(design §15 C1); SIGNING_RETAIN_AFTER_WORKSPACE_DELETION_DAYS must be 0"
+            )
         return self
 
     @model_validator(mode="after")

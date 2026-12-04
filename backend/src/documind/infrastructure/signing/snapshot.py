@@ -201,7 +201,9 @@ def _fix_geometry(pdf: pikepdf.Pdf) -> tuple[SnapshotPage, ...]:
     return tuple(pages)
 
 
-def build_snapshot(data: bytes, *, confirm_invalidates_signatures: bool = False) -> Snapshot:
+def build_snapshot(
+    data: bytes, *, confirm_invalidates_signatures: bool = False, max_pages: int = MAX_PAGES
+) -> Snapshot:
     try:
         pdf = pikepdf.open(io.BytesIO(data))
     except pikepdf.PasswordError:
@@ -216,8 +218,8 @@ def build_snapshot(data: bytes, *, confirm_invalidates_signatures: bool = False)
         count = len(pdf.pages)
         if count == 0:
             raise _unsupported("This PDF has no pages.")
-        if count > MAX_PAGES:
-            raise _unsupported(f"PDFs with more than {MAX_PAGES} pages can't be sent yet.")
+        if count > max_pages:
+            raise _unsupported(f"PDFs with more than {max_pages} pages can't be sent yet.")
         signed = has_signatures(pdf)
         if signed and not confirm_invalidates_signatures:
             raise ConflictError(

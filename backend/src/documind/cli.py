@@ -117,6 +117,46 @@ async def _sweep(container: Container) -> int:
     return 0
 
 
+async def _agreement_finalize(
+    container: Container, agreement_id: uuid.UUID, workspace_id: uuid.UUID, run_now: bool
+) -> int:
+    """Re-queue a failed (or stuck) finalization; with --now, run it in this process."""
+    from documind.application.signing import evidence
+    from documind.application.signing.common import lock_agreement
+    from documind.domain.signing.states import (
+        AgreementEvent,
+        AgreementStatus,
+        next_agreement_status,
+    )
+    from documind.worker import runtime
+
+    infra = await container.infrastructure().resolve(workspace_id)
+    async with infra.data_plane.sessions() as s:
+        a = await lock_agreement(s, workspace_id, agreement_id)
+        if a is None:
+            _print({"error": "agreement not found"})
+            return 1
+        if a.status == AgreementStatus.FINALIZATION_FAILED.value:
+            a.status = next_agreement_status(
+                AgreementStatus.FINALIZATION_FAILED, AgreementEvent.RETRY_FINALIZE
+            ).value
+            a.finalize_attempts = 0
+            await evidence.append(
+                s, a, "finalization.requeued", evidence.Actor.system(), {"by": "documind-manage"}
+            )
+        elif a.status != AgreementStatus.FINALIZING.value:
+            _print({"error": f"agreement is {a.status}; nothing to finalize"})
+            return 1
+        a.finalize_error, a.finalize_lease_until = None, None
+        await s.commit()
+    if run_now:
+        _print({"result": await runtime.signing_finalize(agreement_id, workspace_id, container)})
+    else:
+        queued = await container.signing_dispatch.finalize(agreement_id, workspace_id)
+        _print({"queued": queued})
+    return 0
+
+
 async def _process(
     container: Container, job_id: uuid.UUID, workspace_id: uuid.UUID | None = None
 ) -> int:
@@ -730,6 +770,12 @@ def main(argv: list[str] | None = None) -> int:
         help="entitlement override, e.g. --override max_members=100 (repeatable)",
     )
     assign.add_argument("--note", default=None)
+    agreements = sub.add_parser("agreements", help="DocuMind Sign operations (ADR 0041)")
+    agreements_sub = agreements.add_subparsers(dest="agreements_command", required=True)
+    fin = agreements_sub.add_parser("finalize", help="re-queue a failed or stuck finalization")
+    fin.add_argument("agreement_id", type=uuid.UUID)
+    fin.add_argument("--workspace", type=uuid.UUID, required=True)
+    fin.add_argument("--now", action="store_true", help="run it here instead of queueing it")
     ai = sub.add_parser("ai", help="platform AI configuration")
     ai_sub = ai.add_subparsers(dest="ai_command", required=True)
     ai_check = ai_sub.add_parser(
@@ -819,6 +865,12 @@ def main(argv: list[str] | None = None) -> int:
         return asyncio.run(
             _with_container(
                 lambda c: _plan_assign(c, args.workspace_id, args.plan, args.override, args.note)
+            )
+        )
+    if args.command == "agreements" and args.agreements_command == "finalize":
+        return asyncio.run(
+            _with_container(
+                lambda c: _agreement_finalize(c, args.agreement_id, args.workspace, args.now)
             )
         )
     if args.command == "ai":

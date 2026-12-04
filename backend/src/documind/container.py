@@ -74,7 +74,10 @@ from documind.infrastructure.speech.openai_provider import OpenAISpeechProvider
 from documind.infrastructure.storage.client import create_s3_client
 from documind.infrastructure.storage.health import ObjectStorageHealthCheck
 from documind.infrastructure.storage.s3_provider import S3ObjectStorage
-from documind.infrastructure.tasks.celery_dispatcher import CeleryJobDispatcher
+from documind.infrastructure.tasks.celery_dispatcher import (
+    CeleryJobDispatcher,
+    CelerySigningDispatch,
+)
 from documind.worker.celery_factory import (
     CONNECTOR_SYNC_TASK,
     DATA_EXPORT_TASK,
@@ -82,6 +85,8 @@ from documind.worker.celery_factory import (
     MIGRATION_TASK,
     PROCESS_TASK,
     QUEUE,
+    SIGNING_FINALIZE_TASK,
+    SIGNING_NOTIFY_TASK,
     SLACK_ANSWER_TASK,
     create_celery,
 )
@@ -135,6 +140,8 @@ class Container:
     export_dispatch: Callable[[uuid.UUID], Awaitable[bool]] | None = None
     #: Stripe (ADR 0032); None when self-serve billing isn't configured.
     billing_gateway: BillingGateway | None = None
+    #: DocuMind Sign work for the worker (ADR 0041): signing emails and finalization.
+    signing_dispatch: Any = None
     #: Starts an approved infrastructure migration in the background (MI-8).
     migration_dispatch: Callable[[uuid.UUID], Awaitable[bool]] | None = None
 
@@ -318,6 +325,9 @@ def build_container(settings: Settings, *, role: str = "api") -> Container:
         return True
 
     container.export_dispatch = dispatch_export
+    container.signing_dispatch = CelerySigningDispatch(
+        celery, notify_task=SIGNING_NOTIFY_TASK, finalize_task=SIGNING_FINALIZE_TASK, queue=QUEUE
+    )
     from documind.infrastructure.sso.oidc import OidcClient
 
     container.oidc = OidcClient(

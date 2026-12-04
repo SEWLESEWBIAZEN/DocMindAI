@@ -1,5 +1,5 @@
 import { keepPreviousData, useQuery, useQueryClient } from '@tanstack/react-query'
-import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent, type KeyboardEvent } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type FormEvent, type KeyboardEvent } from 'react'
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router'
 
 import {
@@ -54,7 +54,8 @@ import { isNearBottom } from './scroll'
 import { SourcePreview } from './SourcePreview'
 
 const MAX_CHARS = 2000
-const COMPOSER_MAX_HEIGHT = 200
+/** If the server hasn't confirmed a question this long after Stop, drop the connection. */
+const STOP_FALLBACK_MS = 8000
 
 function useTitle(title: string) {
   useEffect(() => {
@@ -109,6 +110,10 @@ export function ChatPage() {
   const [activeCitation, setActiveCitation] = useState<{ message: string; n: number } | null>(null)
   const [announcement, setAnnouncement] = useState('')
   const controller = useRef<AbortController | null>(null)
+  // Stop was pressed before the server confirmed the question: cancel as soon as it does.
+  const stopWanted = useRef(false)
+  // Distance from the bottom to keep when earlier messages are added above.
+  const keepFromBottom = useRef<number | null>(null)
   const voice = useVoice()
   // Reading a streamed answer aloud as it arrives (opt-in).
   const reading = useRef<{ active: boolean; offset: number; text: string }>({ active: false, offset: 0, text: '' })
@@ -235,40 +240,15 @@ export function ChatPage() {
       setShowJump(false)
     })
   }, [])
-
-  // Land at the latest message when opening a conversation.
-  useEffect(() => {
-    if (!activeId || history.isLoading) return
-    stickToBottom.current = true
-    setShowJump(false)
-    scrollToEnd(true)
-  }, [activeId, history.isLoading, scrollToEnd])
-
-  // Stick to bottom during streaming only when the user hasn't scrolled up.
-  useEffect(() => {
-    if (live === null) return
-    scrollToEnd(false)
-  }, [live?.text, live, scrollToEnd])
-
-  // Comfort pad under the last message; composer sits outside the scrollport.
-  useEffect(() => {
-    const form = composer.current
+  // Follow the conversation as it grows at the end, not when earlier messages load above.
+  const lastId = messages[messages.length - 1]?.id
+  useEffect(scrollToEnd, [lastId, live !== null, live?.text, scrollToEnd])
+  useLayoutEffect(() => {
     const node = scroller.current
-    if (!form || !node) return
-    const sync = () => {
-      // Extra room when the textarea grows so the jump control doesn't cover text.
-      const extra = Math.max(0, form.offsetHeight - 88)
-      node.style.setProperty('--composer-pad', `${24 + extra}px`)
-    }
-    sync()
-    const observer = new ResizeObserver(sync)
-    observer.observe(form)
-    return () => observer.disconnect()
-  }, [activeId, live])
-
-  const onScrollerScroll = () => {
-    updateJumpVisibility()
-  }
+    if (keepFromBottom.current === null || !node) return
+    node.scrollTo({ top: node.scrollHeight - keepFromBottom.current, behavior: 'instant' })
+    keepFromBottom.current = null
+  }, [messages])
 
   const persist = (conversationId: string, update: (items: ChatMessage[]) => ChatMessage[]) => {
     setMessages((current) => {
@@ -289,10 +269,12 @@ export function ChatPage() {
   const runStream = async (
     conversationId: string,
     start: (options: { signal: AbortSignal; onEvent: (event: StreamEvent) => void }) => Promise<void>,
-    restoreDraft?: string,
+    /** Puts things back when the request fails before the server took it. */
+    undo?: () => void,
   ) => {
     const abort = new AbortController()
     controller.current = abort
+    stopWanted.current = false
     let created = false
     let sawTerminal = false
     reading.current = {
@@ -308,6 +290,12 @@ export function ChatPage() {
           if (event.user_message) {
             const userMessage = event.user_message
             persist(conversationId, (items) => [...items, userMessage])
+          }
+          if (stopWanted.current) {
+            // Stop was pressed while the question was on its way: cancel it now, so the
+            // stream ends with answer.cancelled and the view matches what was saved.
+            stopWanted.current = false
+            cancelReply(ws, conversationId, event.assistant_message.id).catch(() => abort.abort())
           }
           break
         case 'answer.delta': {
@@ -381,7 +369,7 @@ export function ChatPage() {
           ? 'An answer is still being generated in this conversation. Wait for it or stop it first.'
           : errorMessage(err),
       )
-      if (!created && restoreDraft) setDraft(restoreDraft)
+      if (!created) undo?.()
     } finally {
       if (controller.current === abort) controller.current = null
       // Always drop the live caret when this subscription ends. If generation is
@@ -393,32 +381,13 @@ export function ChatPage() {
       }
       refreshLists()
       void queryClient.invalidateQueries({ queryKey: conversationKeys.detail(ws, conversationId) })
-      void queryClient.invalidateQueries({ queryKey: conversationKeys.messages(ws, conversationId) })
+      if (abort.signal.aborted) {
+        // The connection was dropped (another conversation was opened, or Stop had no
+        // answer to cancel): the server saved what it had, so read it back from there.
+        void queryClient.invalidateQueries({ queryKey: conversationKeys.messages(ws, conversationId) })
+      }
     }
   }
-
-  // After refresh, reattach to an answer that is still generating in the background.
-  useEffect(() => {
-    if (!activeId || !history.data || live !== null) return
-    const inflight = [...history.data.items]
-      .reverse()
-      .find((m) => m.role === 'assistant' && m.status === 'streaming')
-    if (!inflight) return
-    // Skip only when this tab already has an active follow for this id.
-    if (resumeInflight.current === inflight.id && controller.current) return
-    resumeInflight.current = inflight.id
-    const conversationId = activeId
-    setMessages(history.data.items.filter((m) => m.id !== inflight.id))
-    setLive({
-      user: null,
-      pendingQuestion: null,
-      assistant: inflight,
-      text: inflight.content,
-      stopping: false,
-    })
-    void runStream(conversationId, (options) => followReply(ws, conversationId, inflight.id, options))
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [activeId, history.data, live])
 
   const ask = async (question: string) => {
     const content = question.trim()
@@ -447,19 +416,26 @@ export function ChatPage() {
         setLive(null)
         setDraft(content)
         toast.error(errorMessage(err))
+        // A question handed over from the home page stays in the history entry: forget
+        // it, or reloading this page would ask it again. (On success the move to the new
+        // conversation's address replaces the entry.)
+        if ((location.state as { ask?: string } | null)?.ask) {
+          navigate(`${location.pathname}${location.search}`, { replace: true, state: null })
+        }
         return
       }
     }
     const id = conversationId
-    await runStream(id, (options) => sendMessage(ws, id, content, options), content)
+    await runStream(id, (options) => sendMessage(ws, id, content, options), () => setDraft(content))
   }
 
   const stop = async () => {
-    if (!live) return
+    if (!live || live.stopping) return
     if (reading.current.active) voice.stop()
     reading.current.active = false
     setLive({ ...live, stopping: true })
     const assistantId = live.assistant?.id
+    const current = controller.current
     if (activeId && assistantId) {
       try {
         await cancelReply(ws, activeId, assistantId)
@@ -467,20 +443,30 @@ export function ChatPage() {
       } catch {
         // fall through: closing the connection also cancels
       }
+    } else if (current) {
+      // The server hasn't confirmed the question yet: cancel as soon as it does
+      // (message.created), or drop the connection if it doesn't answer in time.
+      stopWanted.current = true
+      window.setTimeout(() => {
+        if (controller.current === current && stopWanted.current) {
+          current.abort()
+          setLive(null)
+        }
+      }, STOP_FALLBACK_MS)
+      return
     }
-    controller.current?.abort()
+    current?.abort()
     setLive(null)
   }
 
   const regenerateLatest = async (message: ChatMessage) => {
     if (!activeId || streaming) return
     const id = activeId
-    stickToBottom.current = true
-    setShowJump(false)
+    const previous = messages
     setMessages((items) => items.filter((m) => m.id !== message.id))
     setLive({ user: null, pendingQuestion: null, assistant: null, text: '', stopping: false })
-    scrollToEnd(true)
-    await runStream(id, (options) => regenerate(ws, id, message.id, options))
+    // A refused regenerate (or a dropped connection before the server took it) keeps the answer.
+    await runStream(id, (options) => regenerate(ws, id, message.id, options), () => setMessages(previous))
   }
 
   // A question handed over from elsewhere (the home page's ask box) is sent once.
@@ -512,6 +498,8 @@ export function ChatPage() {
     const prevTop = node?.scrollTop ?? 0
     try {
       const page = await listMessages(ws, activeId, olderCursor)
+      const node = scroller.current
+      keepFromBottom.current = node ? node.scrollHeight - node.scrollTop : null
       setMessages((items) => [...page.items, ...items])
       setOlderCursor(page.next_before)
       requestAnimationFrame(() => {

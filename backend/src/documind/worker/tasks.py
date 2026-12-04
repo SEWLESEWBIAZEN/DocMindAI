@@ -19,6 +19,9 @@ from documind.worker.celery_app import (
     REMINDER_TASK,
     REPLY_SWEEP_TASK,
     SEAT_SYNC_TASK,
+    SIGNING_FINALIZE_TASK,
+    SIGNING_NOTIFY_TASK,
+    SIGNING_SWEEP_TASK,
     SLACK_ANSWER_TASK,
     SWEEP_TASK,
     app,
@@ -113,3 +116,24 @@ def build_data_export(export_id: str) -> str:
 @app.task(name=EXPORT_SWEEP_TASK, ignore_result=True)  # type: ignore[untyped-decorator]
 def sweep_data_exports() -> int:
     return runtime.run(runtime.sweep_data_exports())
+
+
+# --------------------------------------------------------------------------- DocuMind Sign
+
+
+@app.task(name=SIGNING_NOTIFY_TASK, ignore_result=True)  # type: ignore[untyped-decorator]
+def signing_notify(workspace_id: str) -> int:
+    """Send this workspace's due signing emails now (the sweep catches anything missed)."""
+    return runtime.run(runtime.signing_notify(uuid.UUID(workspace_id)))
+
+
+@app.task(  # type: ignore[untyped-decorator]
+    name=SIGNING_FINALIZE_TASK, acks_late=True, reject_on_worker_lost=True, ignore_result=True
+)
+def signing_finalize(agreement_id: str, workspace_id: str) -> str:
+    return runtime.run(runtime.signing_finalize(uuid.UUID(agreement_id), uuid.UUID(workspace_id)))
+
+
+@app.task(name=SIGNING_SWEEP_TASK, ignore_result=True)  # type: ignore[untyped-decorator]
+def signing_sweep() -> dict[str, int]:
+    return runtime.run(runtime.signing_sweep())
