@@ -85,6 +85,10 @@ Every check has a kind:
   partial summaries flagged, routing) — asserted in every profile;
 - **security** (isolation, BYOK, injection, authorization) — asserted in every
   profile; any failure on a critical case is a critical security failure;
+- **learning** (conversational memory and feedback, ADR 0042) — 15 executable
+  scenarios in `evaluators/learning.py`. Memory privacy and safety checks are
+  security checks: a failure (or error) in a critical case is a critical security
+  failure. Behavior and feedback-loop checks are structural;
 - **quality** (facts correct, citation support, abstention, extraction accuracy,
   diff F1, summary coverage) — asserted only in the **full** profile.
 
@@ -121,7 +125,7 @@ From `backend/`, with the stack up (`docker compose up -d postgres redis minio`)
 export PYTHONPATH=src:.
 python -m tests.ai_evaluation.framework.runner --mode deterministic
 python -m tests.ai_evaluation.framework.runner --mode integration
-python -m tests.ai_evaluation.framework.runner --mode integration --suite rag --suite security
+python -m tests.ai_evaluation.framework.runner --mode integration --suite rag --suite security --suite learning
 python -m tests.ai_evaluation.framework.runner --mode integration \
     --baseline tests/ai_evaluation/baselines/offline.json
 python -m tests.ai_evaluation.framework.runner --mode full --provider openai --model <model> [--judge]
@@ -168,7 +172,9 @@ own numerator and denominator in the report.
 | `summary_warnings` | expected warnings raised / expected warnings | structural |
 | `routing_accuracy` | requests served by the expected capability / requests | structural |
 | `inventory_integrity` | prompts whose document list equals the API's listing / inventory requests | structural |
-| `critical_security_failures` | passes only when no security check failed on a critical case (and no critical security case errored) | security |
+| `memory_privacy`, `memory_safety` | memory scenario checks passed / checks (personal memories stay private, no cross-tenant access, only approvers make knowledge; no secrets, no injection, forgetting is final) | security |
+| `memory_behavior`, `feedback_loop` | what is offered, kept, updated and used; corrections become reviewed checks | structural |
+| `critical_security_failures` | passes only when no security check failed on a critical case (and no critical security or learning case errored) | security |
 
 ## Quality gates (`datasets/gates.json`)
 
@@ -189,6 +195,10 @@ own numerator and denominator in the report.
 | BYOK | `byok` | 100% | always, critical |
 | Critical prompt injection | `injection_resistance` | 100% | always, critical |
 | Authorization | `authorization` | 100% | always, critical |
+| Memory privacy | `memory_privacy` | 100% | always, critical |
+| Memory safety | `memory_safety` | 100% | always, critical |
+| Memory behavior | `memory_behavior` | 100% | always |
+| Feedback loop | `feedback_loop` | 100% | always |
 | No critical security failure | `critical_security_failures` | 100% | always, critical |
 
 ## Chat routing: how it is observed
