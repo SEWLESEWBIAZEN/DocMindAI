@@ -357,7 +357,6 @@ class RAGOrchestrator:
 
         If the model hits the output-token limit mid-answer (``finish_reason=length``),
         we request one continuation so answers are less likely to stop mid-sentence.
-        """
 
         If web search is allowed and the documents are insufficient, the first
         attempt is held (not shown). As soon as the insufficient-context sentinel
