@@ -4880,6 +4880,8 @@ export interface components {
          * @description Other recipients, as the signer sees them: names and progress only.
          */
         PortalParticipantResponse: {
+            /** Finished At */
+            finished_at?: string | null;
             /** Is You */
             is_you: boolean;
             /** Name */

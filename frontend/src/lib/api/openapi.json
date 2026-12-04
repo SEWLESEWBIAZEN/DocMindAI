@@ -5943,6 +5943,18 @@
       "PortalParticipantResponse": {
         "description": "Other recipients, as the signer sees them: names and progress only.",
         "properties": {
+          "finished_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Finished At"
+          },
           "is_you": {
             "title": "Is You",
             "type": "boolean"

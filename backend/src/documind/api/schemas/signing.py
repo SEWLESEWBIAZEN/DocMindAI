@@ -387,6 +387,8 @@ class PortalParticipantResponse(BaseModel):
     order: int
     status: str
     is_you: bool
+    #: When they signed, approved or declined; None while they still have to act.
+    finished_at: datetime | None = None
 
 
 class PortalFieldResponse(BaseModel):
@@ -454,6 +456,7 @@ class PortalAgreementResponse(BaseModel):
                     order=p.group_order,
                     status=p.status,
                     is_you=p.id == r.id,
+                    finished_at=p.completed_at or p.declined_at,
                 )
                 for p in v.participants
             ],
