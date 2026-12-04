@@ -18,6 +18,7 @@ from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from documind.application.identity.common import AuditRecorder, RequestMeta, utcnow
+from documind.application.identity.offboarding import release_member_access
 from documind.domain.errors import NotFoundError
 from documind.domain.identity.permissions import Permission, RoleKey
 from documind.domain.identity.policies import (
@@ -432,7 +433,7 @@ class WorkspaceService:
         owner = await self._roles.get_by_key(RoleKey.OWNER)
         owners = await self._workspaces.lock_and_count_owners(ctx.workspace_id, owner.id)
         ensure_owner_remains(current, None, owners)
-        await self._detach(target)
+        await self._detach(target, actor_user_id=ctx.user_id, reason="member_removed")
         self._audit.record(
             "member.removed",
             actor_user_id=ctx.user_id,
@@ -451,7 +452,7 @@ class WorkspaceService:
         owner = await self._roles.get_by_key(RoleKey.OWNER)
         owners = await self._workspaces.lock_and_count_owners(ctx.workspace_id, owner.id)
         ensure_owner_remains(ctx.role, None, owners)
-        await self._detach(me)
+        await self._detach(me, actor_user_id=ctx.user_id, reason="member_left")
         self._audit.record(
             "member.left",
             actor_user_id=ctx.user_id,
@@ -462,12 +463,25 @@ class WorkspaceService:
         )
         await self._session.commit()
 
-    async def _detach(self, member: WorkspaceMember) -> None:
-        """Remove a membership; fall back to the personal workspace if it was the default."""
+    async def _detach(
+        self, member: WorkspaceMember, *, actor_user_id: uuid.UUID, reason: str
+    ) -> None:
+        """Remove a membership and what it granted (API keys, Drive, Slack links).
+
+        Falls back to the personal workspace if it was the default.
+        """
         user = await self._users.get(member.user_id, for_update=True)
         if user is not None and user.default_workspace_id == member.workspace_id:
             personal = await self._workspaces.get_personal(user.id)
             user.default_workspace_id = personal.id if personal else None
+        await release_member_access(
+            self._session,
+            self._audit,
+            workspace_id=member.workspace_id,
+            user_id=member.user_id,
+            actor_user_id=actor_user_id,
+            reason=reason,
+        )
         await self._workspaces.delete_member(member)
 
     # ------------------------------------------------------------------ audit

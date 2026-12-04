@@ -82,6 +82,15 @@ in, and the settings show the Google Cloud steps.
 - **Leavers:** deactivating or deleting a user removes their membership in that organization
   only; their account and other workspaces are unaffected. The last owner can't be removed
   (`409`).
+- **What leaves with them** (added after the platform audit, finding P-8): ending a membership
+  by SCIM, by an admin removing the person, or by the person leaving also:
+  - revokes the API keys they created in that workspace;
+  - stops the Drive connections they set up (`owner_left`, "connect it again") and destroys
+    the stored Google token. Imported documents stay;
+  - removes their Slack account links to the workspace's Slack app.
+
+  Each is audited with the reason (`scim_deprovisioned`, `member_removed`, `member_left`).
+  Re-adding the person brings none of it back (`application/identity/offboarding.py`).
 - **Audit:** every change is recorded.
 
 ### Per-collection access

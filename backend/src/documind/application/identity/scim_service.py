@@ -18,6 +18,7 @@ from sqlalchemy import delete, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from documind.application.identity.common import AuditRecorder, RequestMeta
+from documind.application.identity.offboarding import release_member_access
 from documind.application.identity.sso_service import SsoService, domain_of
 from documind.domain.errors import (
     AuthenticationError,
@@ -187,6 +188,15 @@ class ScimService:
                 ).scalar_one()
                 if owners <= 1:
                     raise ConflictError("The organization's last owner can't be removed.")
+        if member is not None:
+            await release_member_access(
+                self._s,
+                self._audit,
+                workspace_id=row.workspace_id,
+                user_id=user.id,
+                actor_user_id=None,
+                reason="scim_deprovisioned",
+            )
         await self._s.execute(
             delete(WorkspaceMember).where(
                 WorkspaceMember.workspace_id == row.workspace_id, WorkspaceMember.user_id == user.id

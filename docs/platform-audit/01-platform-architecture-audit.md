@@ -9,7 +9,7 @@
   - the existing integration and unit suites, run in this audit;
   - one new test added as instrumentation for BYOK credential selection.
 - **No production code was changed during the audit** (section 10: report, don't rewrite).
-- **Update:** P-1 was fixed afterwards, at the owner's request (§11).
+- **Update:** P-1 and P-8 were fixed afterwards, at the owner's request (§11).
 - **Earlier evidence reused, not re-run:**
   - real-service checks in [production-readiness/02](../production-readiness/02-real-integration-verification.md);
   - operational drills in [production-readiness/04](../production-readiness/04-operational-verification.md).
@@ -75,16 +75,16 @@ They aren't only described in documentation. The checks in this audit came back 
 
 | Architectural capability | Implemented | Tested | Operationally verified | Findings |
 |---|---|---|---|---|
-| Multi-tenancy (personal and organization workspaces) | Yes | Yes: `test_tenancy_api`, sweep | Yes, on the production stack (doc 04) | P-8 |
+| Multi-tenancy (personal and organization workspaces) | Yes | Yes: `test_tenancy_api`, sweep | Yes, on the production stack (doc 04) | P-8 (fixed) |
 | Workspace isolation | Yes: `workspace_id` on every tenant table, composite FKs, SQL filters | Yes: 111 + 41 route sweep, signing isolation, collection access | Sweep only. No external pen test | none open |
-| Organization RBAC | Yes: owner/admin/member/viewer, permissions loaded per request | Yes | Yes | P-8 |
+| Organization RBAC | Yes: owner/admin/member/viewer, permissions loaded per request | Yes | Yes | P-8 (fixed) |
 | Optional storage providers | Yes: platform S3 API; customer S3, S3-compatible, MinIO, Azure Blob | Yes: MinIO, Azurite | MinIO yes. AWS and Azure error path only | P-6 |
 | Optional database providers | Yes: shared, dedicated, external PostgreSQL ≥ 14 with pgvector | Yes, including schema parity | Dedicated and external on local PostgreSQL. No managed cloud DB tested | P-2 |
 | Vector provider abstraction | **Partial:** pgvector inside the retrieval repository; no vector port | Yes, the pgvector path | Yes, pgvector | P-2 |
 | Customer-owned AI API keys | Yes: per workspace, envelope-encrypted, no silent fallback | Yes, including the new two-tenant and concurrency test | OpenAI validation, live | P-1 (fixed), P-3, P-12 |
 | AI provider abstraction | Yes: ports for LLM, embeddings, vision, speech; OpenAI, Anthropic (platform), local | Yes | OpenAI live. Anthropic blocked (no key) | P-3 |
 | Enterprise SSO | Yes: generic OIDC with PKCE; domain verification by operator | Yes, against a fake IdP signing real RS256 tokens | Google discovery verified. Full login BLOCKED | P-7 |
-| SCIM provisioning | **Partial:** SCIM 2.0 Users. No Groups | Yes, protocol tests | BLOCKED (no IdP tenant) | P-7, P-8 |
+| SCIM provisioning | **Partial:** SCIM 2.0 Users. No Groups | Yes, protocol tests | BLOCKED (no IdP tenant) | P-7, P-8 (fixed) |
 | Optional external connectors | Yes: Google Drive, Slack, MCP. Each off unless configured | Mocked (Drive, Slack). MCP real | MCP yes. Drive and Slack error path only | none |
 | Deployment portability | Yes: env config, four deployment models, customer worker package | Yes: smoke suite, clean-volume deploy | Yes, production stack. Air-gapped not end to end | P-1 (fixed), P-4 |
 
@@ -123,7 +123,7 @@ They aren't only described in documentation. The checks in this audit came back 
 Frontend filtering is never relied on: the sweep calls the API directly.
 
 **Gaps:**
-- **P-8:** deprovisioning works by revalidating membership on each use, not by cleaning up.
+- **P-8 (fixed):** deprovisioning used to rely only on revalidating membership on each use. It now also revokes what the membership granted.
 - **P-5:** a global usage idempotency key.
 
 ## 4. Storage providers
@@ -249,7 +249,7 @@ Frontend filtering is never relied on: the sweep calls the API directly.
   - **Slack:** answers fail for an unlinked member.
   - **In-app signing:** needs membership.
   - **External email-link signing:** keeps working, as decided in C3.
-- **P-8:** nothing is revoked, so re-adding the person revives those keys and connectors.
+- **P-8 (fixed):** nothing used to be revoked, so re-adding the person revived those keys and connectors. Now removal, leaving and SCIM deprovisioning revoke the person's API keys, stop their Drive connections (destroying the stored token) and remove their Slack links, with audit records. Re-adding brings none of it back.
 
 ## 8. Optional integrations and graceful degradation
 
@@ -327,7 +327,7 @@ None of these were changed in this audit.
 | P-5 | Low | `models/billing.py:97`; `api/routes/worker_api.py:118` | `usage_records.idempotency_key` is unique globally. The customer-worker key is built from a worker-supplied `job_id` that isn't checked against the worker's workspace | Tenant-scoped keys | A worker that knows another tenant's job UUID could pre-empt that tenant's usage row. Display only; no data exposure | Unique on `(workspace_id, idempotency_key)`, or prefix the workspace | Usage |
 | P-6 | Low | `core/config.py` (`S3_*`); `storage/factory.py` | Platform storage is S3-API only. Azure is customer-only. No filesystem or GCS | Optional storage providers | On-premises without MinIO isn't possible | Document it. Optionally allow Azure for platform storage through the same factory | Documents, Sign |
 | P-7 | Medium (enterprise) | `api/routes/sso.py` (SCIM Users only); no SAML | No SCIM Groups or group-to-role mapping; no SAML | Enterprise provisioning | Some enterprise IdP setups need SAML or groups | Add SCIM Groups mapped to roles, then SAML if sales need it | Identity |
-| P-8 | Low | `identity/workspace_service.py:465` `_detach`; `identity/scim_service.py:173` | Removal and deprovisioning delete the membership only. The person's API keys and connector connections stay active in the database and only stop because membership is rechecked | Consistent deprovisioning | Re-adding the person, even by mistake, silently revives old API keys and Drive syncs | On removal, revoke that user's API keys in the workspace and pause their connectors, with an audit record | Identity, integrations |
+| P-8 — FIXED | Low | `identity/workspace_service.py` `_detach`; `identity/scim_service.py` `_deactivate`; new `identity/offboarding.py` | **Was:** removal and deprovisioning deleted the membership only; API keys and connector connections stayed active in the database. **Now:** `release_member_access` revokes the person's API keys, marks their Drive connections `owner_left` and destroys the token, and removes their Slack links, each audited with the reason. `test_member_offboarding.py` (removal and re-adding, leaving, SCIM) fails on the old code and passes on the new | Consistent deprovisioning | Re-adding the person, even by mistake, silently revives old API keys and Drive syncs | On removal, revoke that user's API keys in the workspace and pause their connectors, with an audit record | Identity, integrations |
 | P-12 | Info | `application/ai/resolver.py:286` | Configured keys are used only when the plan grants `byok`. Every plan does today. A plan without it would route to platform AI unless "key only" is on | No silent fallback | A future plan change could quietly move a tenant to the platform key | Treat a configured key without the entitlement as `provider_key_required`, or block such plan changes | BYOK |
 
 (P-9 to P-11 were checked and are not findings:
@@ -348,7 +348,7 @@ None of these were changed in this audit.
 | 7 | Enterprise authentication and provisioning | Yes | OIDC and SCIM Users met. Groups and SAML missing (P-7) |
 | 8 | Optional integrations degrade gracefully | Yes | Met (§8) |
 | 9 | Deployment portability | Yes | Met. Air-gapped not end to end |
-| 10 | Consistent identity and permissions across pillars | Yes | Met. Deprovisioning cleanup P-8 |
+| 10 | Consistent identity and permissions across pillars | Yes | Met. Deprovisioning cleanup P-8 fixed |
 
 ## 13. Evidence run in this audit
 
