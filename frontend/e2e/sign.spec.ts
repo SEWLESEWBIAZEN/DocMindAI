@@ -174,6 +174,10 @@ test('prepare, send, sign by link and in the app, then download', async ({ page,
   await expect(portal.getByRole('heading', { name: 'Consulting agreement' })).toBeVisible()
   expect(new URL(portal.url()).hash).toBe('') // the token left the address bar
   await expect(portal.getByText('Please sign by Friday.')).toBeVisible()
+  // Everyone in order, and how far each has got: Rita goes first, Sam hasn't signed.
+  const ritaOrder = portal.getByRole('list', { name: 'Signing order' })
+  await expect(ritaOrder.getByRole('listitem').filter({ hasText: 'Sam Sender' }).getByText('Not yet', { exact: true })).toBeVisible()
+  await expect(portal.getByText('0 of 1 other recipient has finished.')).toBeVisible()
   await accessible(portal)
   await shot(portal, '06-portal-consent')
   await portal.getByLabel('I agree to use electronic records and signatures.').check()
@@ -212,6 +216,12 @@ test('prepare, send, sign by link and in the app, then download', async ({ page,
   await page.getByLabel('Authentication code').fill(totp(secret))
   await page.getByRole('button', { name: 'Continue to sign' }).click()
   await page.waitForURL(/\/sign$/)
+  // The next signer can check that Rita has signed before agreeing.
+  const samOrder = page.getByRole('list', { name: 'Signing order' })
+  await expect(samOrder.getByRole('listitem').filter({ hasText: 'Rita Recipient' }).getByText('Signed', { exact: true })).toBeVisible()
+  await expect(page.getByText('1 of 1 other recipient has finished.')).toBeVisible()
+  await accessible(page)
+  await shot(page, '10a-next-signer-progress')
   await page.getByLabel('I agree to use electronic records and signatures.').check()
   await page.getByRole('button', { name: 'Continue' }).click()
   await page.getByRole('button', { name: /^Signature, required/ }).click()

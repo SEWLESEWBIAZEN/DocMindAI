@@ -312,7 +312,7 @@ def test_sequential_agreement_from_draft_to_signed_document(sapi: Api) -> None:
     ada, bo = view["participants"]
     assert (ada["status"], ada["is_you"]) == ("signed", False)
     assert ada["finished_at"] is not None
-    assert (bo["status"], bo["is_you"], bo["finished_at"]) == ("invited", True, None)
+    assert (bo["status"], bo["is_you"], bo["finished_at"]) == ("viewed", True, None)
     sign_everything(api, view, typed=True)
     assert api.client.get(base(w, f"/{aid}"), headers=h).json()["status"] == "finalizing"
 
