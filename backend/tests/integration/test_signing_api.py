@@ -295,6 +295,7 @@ def test_sequential_agreement_from_draft_to_signed_document(sapi: Api) -> None:
     assert {f["type"] for f in view["fields"]} == {"signature", "full_name", "date_signed", "text"}
     assert [p["name"] for p in view["participants"]] == ["Ada Signer", "Bo Signer"]
     assert "email" not in view["participants"][0]  # other recipients: names only
+    assert [p["finished_at"] for p in view["participants"]] == [None, None]
     doc = api.client.get("/api/v1/sign/agreement/document")
     assert doc.status_code == 200
     assert doc.content.startswith(b"%PDF")
@@ -307,6 +308,11 @@ def test_sequential_agreement_from_draft_to_signed_document(sapi: Api) -> None:
     pump(api)
     view = open_portal(api, sign_link(api, "bo@outside.example"))
     assert view["your_turn"]
+    # The next signer can check that the one before them has signed, and when.
+    ada, bo = view["participants"]
+    assert (ada["status"], ada["is_you"]) == ("signed", False)
+    assert ada["finished_at"] is not None
+    assert (bo["status"], bo["is_you"], bo["finished_at"]) == ("viewed", True, None)
     sign_everything(api, view, typed=True)
     assert api.client.get(base(w, f"/{aid}"), headers=h).json()["status"] == "finalizing"
 

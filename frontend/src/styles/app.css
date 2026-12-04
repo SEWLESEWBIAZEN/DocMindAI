@@ -5149,6 +5149,95 @@ mark.reading-highlight {
   gap: 10px;
 }
 
+.portal-people__who {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.portal-people__who > span:last-child {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.portal-people__step {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: var(--color-accent-soft);
+  color: var(--color-accent-strong);
+  font-size: 0.78rem;
+  font-weight: 600;
+}
+
+.portal-people__state {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 2px;
+  flex: none;
+  text-align: right;
+}
+
+.portal-order .portal-people {
+  max-width: none;
+}
+
+section.portal-order {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: 100%;
+  text-align: left;
+}
+
+section.portal-order .section-title {
+  margin-bottom: 0;
+}
+
+details.portal-order {
+  padding: 10px 14px;
+  border: 1px solid var(--color-border);
+  border-radius: 10px;
+  background: var(--color-surface);
+}
+
+details.portal-order > summary {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  cursor: pointer;
+  font-weight: 500;
+}
+
+details.portal-order[open] > summary {
+  margin-bottom: 10px;
+}
+
+details.portal-order > summary::-webkit-details-marker {
+  display: none;
+}
+
+.portal-order__caret {
+  margin-left: auto;
+  transition: transform 0.15s ease;
+}
+
+details.portal-order[open] .portal-order__caret {
+  transform: rotate(180deg);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .portal-order__caret {
+    transition: none;
+  }
+}
+
 .portal-sign {
   display: flex;
   flex-direction: column;

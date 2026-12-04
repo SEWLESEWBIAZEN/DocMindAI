@@ -9,6 +9,7 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 
 import { Alert, Badge, Button, Dialog, Field, Icon, Loading, TextArea } from '../../components/ui'
 import { errorMessage, toApiError } from '../../lib/api/errors'
+import { formatDateTime } from '../documents/format'
 import {
   FIELD_LABEL,
   acceptConsent,
@@ -163,6 +164,7 @@ function Portal({ agreement }: { agreement: PortalAgreement }) {
     return (
       <Message icon="clock" title="It isn't your turn yet">
         <p>Others need to sign first. You'll get an email when it's your turn.</p>
+        <SigningOrder agreement={agreement} />
       </Message>
     )
   if (agreement.consent_required) return <Consent agreement={agreement} />
@@ -201,6 +203,7 @@ function Consent({ agreement }: { agreement: PortalAgreement }) {
         {agreement.recipient_name}, {agreement.sender_name} has asked you to {signer ? 'sign' : 'approve'} this document
         {agreement.expires_at ? ` by ${new Date(agreement.expires_at).toLocaleDateString()}` : ''}.
       </p>
+      <SigningOrder agreement={agreement} />
       <h2 className="section-title">Electronic signature disclosure</h2>
       <div className="portal-consent" id="consent-text">
         {agreement.consent_text}
@@ -343,6 +346,7 @@ function Signing({ agreement }: { agreement: PortalAgreement }) {
               : `${todo.length - remaining.length} of ${todo.length} fields done`}
         </div>
       </section>
+      <SigningOrder agreement={agreement} collapsible />
 
       {error && (
         <Alert tone="error">
@@ -497,6 +501,72 @@ function PortalFieldBox({
   )
 }
 
+const FINISHED = new Set(['signed', 'approved'])
+
+/** Who has signed or approved so far and who is still to act, so each person can check the
+ * steps before theirs. Names and progress only: other recipients' emails are never shown. */
+function SigningOrder({ agreement, collapsible = false }: { agreement: PortalAgreement; collapsible?: boolean }) {
+  const people = [...agreement.participants].sort((a, b) => a.order - b.order)
+  const others = people.filter((p) => !p.is_you)
+  if (others.length === 0) return null
+  const done = others.filter((p) => FINISHED.has(p.status)).length
+  const sequential = new Set(people.map((p) => p.order)).size > 1
+  const summary = `${done} of ${others.length} ${others.length === 1 ? 'other recipient has' : 'other recipients have'} finished`
+  const state = (p: PortalAgreement['participants'][number]): { label: string; tone: 'success' | 'danger' | 'accent' | 'neutral' } => {
+    if (p.status === 'signed') return { label: 'Signed', tone: 'success' }
+    if (p.status === 'approved') return { label: 'Approved', tone: 'success' }
+    if (p.status === 'declined') return { label: 'Declined', tone: 'danger' }
+    if (p.is_you && agreement.your_turn) return { label: 'Your turn', tone: 'accent' }
+    return { label: 'Not yet', tone: 'neutral' }
+  }
+  const list = (
+    <ol className="portal-people" aria-label={sequential ? 'Signing order' : 'Recipients'}>
+      {people.map((p, i) => {
+        const s = state(p)
+        return (
+          <li key={`${p.order}-${i}`}>
+            <span className="portal-people__who">
+              {sequential && (
+                <span className="portal-people__step" aria-hidden="true">
+                  {p.order}
+                </span>
+              )}
+              <span>
+                <strong>
+                  {p.name}
+                  {p.is_you && ' (you)'}
+                </strong>
+                <span className="table__sub">{p.role === 'approver' ? 'Approves' : 'Signs'}</span>
+              </span>
+            </span>
+            <span className="portal-people__state">
+              <Badge tone={s.tone}>{s.label}</Badge>
+              {p.finished_at && <span className="table__sub">{formatDateTime(p.finished_at)}</span>}
+            </span>
+          </li>
+        )
+      })}
+    </ol>
+  )
+  if (collapsible)
+    return (
+      <details className="portal-order">
+        <summary>
+          <Icon name="users" size={16} /> {summary}
+          <Icon name="chevronDown" size={16} className="portal-order__caret" />
+        </summary>
+        {list}
+      </details>
+    )
+  return (
+    <section className="portal-order" aria-label="Progress">
+      <h2 className="section-title">{sequential ? 'Signing order' : 'Recipients'}</h2>
+      <p className="field__hint">{summary}.</p>
+      {list}
+    </section>
+  )
+}
+
 function Finished({ agreement }: { agreement: PortalAgreement }) {
   const [left, setLeft] = useState(false)
   const download = useMutation({ mutationFn: portalDownloadUrl, onSuccess: (url) => window.location.assign(url) })
@@ -525,19 +595,7 @@ function Finished({ agreement }: { agreement: PortalAgreement }) {
             : "The signed copy is being prepared. You'll get an email when it's ready."}
         </p>
       )}
-      <ul className="portal-people" aria-label="Recipients">
-        {agreement.participants.map((p) => (
-          <li key={`${p.order}-${p.name}`}>
-            <span>
-              {p.name}
-              {p.is_you && ' (you)'}
-            </span>
-            <Badge tone={['signed', 'approved'].includes(p.status) ? 'success' : 'neutral'}>
-              {['signed', 'approved'].includes(p.status) ? 'Finished' : 'Waiting'}
-            </Badge>
-          </li>
-        ))}
-      </ul>
+      <SigningOrder agreement={agreement} />
       {left ? (
         <p className="field__hint" role="status">
           You've left the signing page. You can close this tab.
