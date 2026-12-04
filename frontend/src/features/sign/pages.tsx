@@ -138,7 +138,7 @@ export function SignaturesPage() {
   return (
     <>
       <PageHeader
-        title="Signatures"
+        title="Agreements"
         description="Send PDFs for signature and keep track of who has signed."
         actions={newButton}
       />
@@ -331,7 +331,7 @@ export function NewAgreementPage() {
       <PageHeader
         back={
           <Link to={`${base}/signatures`} className="back-link">
-            <Icon name="arrowLeft" size={16} /> Signatures
+            <Icon name="arrowLeft" size={16} /> Agreements
           </Link>
         }
         title="New agreement"
@@ -460,7 +460,7 @@ export function AgreementPage() {
   const query = useAgreement(agreementId)
   const back = (
     <Link to={`${base}/signatures`} className="back-link">
-      <Icon name="arrowLeft" size={16} /> Signatures
+      <Icon name="arrowLeft" size={16} /> Agreements
     </Link>
   )
   if (query.isLoading)

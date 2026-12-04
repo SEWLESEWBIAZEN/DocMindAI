@@ -844,6 +844,69 @@ body:has(.composer) .toast-stack {
   white-space: nowrap;
 }
 
+.sidebar__group-toggle {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+  margin: 0;
+  border: none;
+  background: transparent;
+  font-family: inherit;
+  text-align: left;
+  cursor: pointer;
+  border-radius: 6px;
+}
+
+.sidebar__group-toggle:hover {
+  color: var(--color-text);
+}
+
+.sidebar__group-caret {
+  flex-shrink: 0;
+  transition: transform 160ms var(--ease-out);
+}
+
+.sidebar__group--closed .sidebar__group-caret {
+  transform: rotate(-90deg);
+}
+
+.sidebar__group--closed > ul {
+  display: none;
+}
+
+.nav-link__badge {
+  margin-left: auto;
+  min-width: 20px;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: var(--color-accent);
+  color: var(--color-on-accent);
+  font-size: 0.72rem;
+  font-weight: 650;
+  line-height: 18px;
+  text-align: center;
+}
+
+.sidebar__create {
+  width: 100%;
+}
+
+.sidebar__create .menu__popover {
+  width: 100%;
+  max-width: none;
+}
+
+.sidebar__new {
+  justify-content: center;
+}
+
+.sidebar__new-caret {
+  margin-left: auto;
+  opacity: 0.8;
+}
+
 .nav-link {
   position: relative;
   display: flex;
@@ -1032,6 +1095,24 @@ body:has(.composer) .toast-stack {
 
   .shell--collapsed .sidebar__recent {
     display: none;
+  }
+
+  .shell--collapsed .sidebar__new-caret {
+    display: none;
+  }
+
+  .shell--collapsed .nav-link__badge {
+    position: absolute;
+    top: 2px;
+    right: 4px;
+    min-width: 16px;
+    padding: 0 4px;
+    font-size: 0.65rem;
+    line-height: 16px;
+  }
+
+  .shell--collapsed .sidebar__create .menu__popover {
+    width: 240px;
   }
 
   .shell--collapsed .ws-switcher__trigger {

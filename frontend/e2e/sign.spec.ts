@@ -95,8 +95,8 @@ test('prepare, send, sign by link and in the app, then download', async ({ page,
   await expect(page.getByRole('row', { name: /consulting/ }).getByText('Ready')).toBeVisible({ timeout: 90_000 })
 
   // The list, empty.
-  await page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Signatures' }).click()
-  await expect(page.getByRole('heading', { level: 1, name: 'Signatures' })).toBeVisible()
+  await page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Agreements' }).click()
+  await expect(page.getByRole('heading', { level: 1, name: 'Agreements' })).toBeVisible()
   await expect(page.getByRole('heading', { name: 'No agreements yet' })).toBeVisible()
   await accessible(page)
 

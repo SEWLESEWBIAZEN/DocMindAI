@@ -5,7 +5,7 @@ import { Link, NavLink, Navigate, Outlet, useLocation, useNavigate, useParams } 
 import { ErrorBoundary } from '../../app/ErrorBoundary'
 import { FullPageLoading } from '../../app/FullPageLoading'
 import { NotFoundPage } from '../../app/NotFoundPage'
-import { Button, ErrorState, Icon, Menu, type IconName } from '../../components/ui'
+import { Button, ErrorState, Icon, Menu, type IconName, type MenuItem } from '../../components/ui'
 import { apiClient } from '../../lib/api/client'
 import { useWorkspace, useWorkspaces, WorkspaceProvider } from '../../lib/workspace/WorkspaceContext'
 import { setTheme, useTheme } from '../../lib/theme'
@@ -17,6 +17,7 @@ import { ACCEPT } from '../documents/api'
 import { UploadProvider, useUploads } from '../documents/UploadManager'
 import { UploadTray } from '../documents/UploadTray'
 import { Logo } from '../landing/components/Logo'
+import { listAgreements, signKeys } from '../sign/api'
 import { VoiceProvider } from '../voice/VoiceContext'
 import { MfaGate } from './MfaGate'
 import { SettingsTabs } from './SettingsTabs'
@@ -80,6 +81,9 @@ interface NavItem {
   icon: IconName
   permission?: Permission
   end?: boolean
+  /** Set when links share a path (tabs of one page): whether this one is current. */
+  active?: boolean
+  badge?: number
 }
 
 const COLLAPSED_KEY = 'documind.sidebar.collapsed'
@@ -152,6 +156,37 @@ function Shell() {
   )
 }
 
+interface NavGroup {
+  id: string
+  label: string
+  items: NavItem[]
+}
+
+const GROUPS_KEY = 'documind.sidebar.closedGroups'
+
+function readClosedGroups(): string[] {
+  try {
+    const value: unknown = JSON.parse(window.localStorage.getItem(GROUPS_KEY) ?? '[]')
+    return Array.isArray(value) ? value.filter((v): v is string => typeof v === 'string') : []
+  } catch {
+    return []
+  }
+}
+
+/** Agreements waiting for this person's signature, for the sidebar badge. Hidden on any error. */
+function useWaitingForMe(enabled: boolean): number {
+  const { workspace } = useWorkspace()
+  const filters = { tab: 'waiting_for_me' as const, limit: 1 }
+  const { data } = useQuery({
+    queryKey: signKeys.list(workspace.id, filters),
+    queryFn: () => listAgreements(workspace.id, filters),
+    enabled,
+    retry: false,
+    staleTime: 60_000,
+  })
+  return data?.total ?? 0
+}
+
 function Sidebar({
   onClose,
   collapsed,
@@ -163,16 +198,53 @@ function Sidebar({
 }) {
   const { base, can, workspace } = useWorkspace()
   const navigate = useNavigate()
-  const primary: NavItem[] = [
-    { to: `${base}/dashboard`, label: 'Home', icon: 'home' },
-    { to: `${base}/chat`, label: 'Ask', icon: 'message', permission: 'conversations.use', end: true },
-    { to: `${base}/documents`, label: 'Documents', icon: 'file', permission: 'documents.read' },
-    { to: `${base}/collections`, label: 'Collections', icon: 'layers', permission: 'documents.read' },
-    { to: `${base}/conversations`, label: 'Conversations', icon: 'history', permission: 'conversations.use' },
-    { to: `${base}/upload`, label: 'Upload', icon: 'upload', permission: 'documents.write' },
-    { to: `${base}/extract`, label: 'Extract', icon: 'flask', permission: 'documents.read' },
-    { to: `${base}/signatures`, label: 'Signatures', icon: 'signature', permission: 'agreements.read' },
-    { to: `${base}/deadlines`, label: 'Deadlines', icon: 'clock', permission: 'documents.read' },
+  const location = useLocation()
+  const [closedGroups, setClosedGroups] = useState(readClosedGroups)
+  const waiting = useWaitingForMe(can('agreements.read'))
+  const signingTab = location.pathname === `${base}/signatures` ? new URLSearchParams(location.search).get('tab') : null
+
+  // The product areas, each under its own heading, so it's clear what belongs where.
+  const groups: NavGroup[] = [
+    {
+      id: 'library',
+      label: 'Library',
+      items: [
+        { to: `${base}/documents`, label: 'Documents', icon: 'file', permission: 'documents.read' },
+        { to: `${base}/collections`, label: 'Collections', icon: 'layers', permission: 'documents.read' },
+        { to: `${base}/upload`, label: 'Upload', icon: 'upload', permission: 'documents.write' },
+      ],
+    },
+    {
+      id: 'intelligence',
+      label: 'Document intelligence',
+      items: [
+        { to: `${base}/chat`, label: 'Ask', icon: 'message', permission: 'conversations.use', end: true },
+        { to: `${base}/conversations`, label: 'Conversations', icon: 'history', permission: 'conversations.use' },
+        { to: `${base}/extract`, label: 'Extract', icon: 'flask', permission: 'documents.read' },
+        { to: `${base}/deadlines`, label: 'Deadlines', icon: 'clock', permission: 'documents.read' },
+      ],
+    },
+    {
+      id: 'signing',
+      label: 'Document signing',
+      items: [
+        {
+          to: `${base}/signatures`,
+          label: 'Agreements',
+          icon: 'signature',
+          permission: 'agreements.read',
+          active: location.pathname.startsWith(`${base}/signatures`) && signingTab !== 'waiting_for_me',
+        },
+        {
+          to: `${base}/signatures?tab=waiting_for_me`,
+          label: 'Waiting for me',
+          icon: 'inbox',
+          permission: 'agreements.read',
+          active: signingTab === 'waiting_for_me',
+          badge: waiting,
+        },
+      ],
+    },
   ]
   const admin: NavItem[] = [
     { to: `${base}/members`, label: 'Members', icon: 'users', permission: 'members.read' },
@@ -190,16 +262,64 @@ function Sidebar({
   ]
   const visible = (items: NavItem[]) => items.filter((item) => !item.permission || can(item.permission))
   const showMembers = workspace.kind === 'organization'
+  groups.push({
+    id: 'admin',
+    label: workspace.kind === 'organization' ? 'Organization' : 'Workspace',
+    items: admin.filter((item) => showMembers || !item.to.endsWith('/members')),
+  })
   // With labels hidden, a hover tooltip names each icon.
   const tip = (label: string) => (collapsed ? label : undefined)
-  const link = (item: NavItem) => (
-    <li key={item.to}>
-      <NavLink to={item.to} end={item.end} className="nav-link" title={tip(item.label)}>
+  const link = (item: NavItem) => {
+    const body = (
+      <>
         <Icon name={item.icon} size={18} />
         <span className="sidebar__label">{item.label}</span>
-      </NavLink>
-    </li>
-  )
+        {!!item.badge && (
+          <span className="nav-link__badge">
+            <span aria-hidden="true">{item.badge > 99 ? '99+' : item.badge}</span>
+            <span className="sr-only">: {item.badge}</span>
+          </span>
+        )}
+      </>
+    )
+    return (
+      <li key={item.to}>
+        {item.active === undefined ? (
+          <NavLink to={item.to} end={item.end} className="nav-link" title={tip(item.label)}>
+            {body}
+          </NavLink>
+        ) : (
+          // Links that share a path (tabs of one page) decide for themselves which is current.
+          <Link to={item.to} className="nav-link" title={tip(item.label)} aria-current={item.active ? 'page' : undefined}>
+            {body}
+          </Link>
+        )}
+      </li>
+    )
+  }
+  const toggleGroup = (id: string) => {
+    setClosedGroups((was) => {
+      const next = was.includes(id) ? was.filter((g) => g !== id) : [...was, id]
+      try {
+        window.localStorage.setItem(GROUPS_KEY, JSON.stringify(next))
+      } catch {
+        // Private mode: the choice lasts until reload.
+      }
+      return next
+    })
+  }
+  const isHere = (item: NavItem) =>
+    item.active ?? (location.pathname === item.to || location.pathname.startsWith(`${item.to}/`))
+  const create: MenuItem[] = []
+  if (can('conversations.use'))
+    create.push({
+      label: 'New conversation',
+      icon: 'message',
+      onSelect: () => navigate(`${base}/chat`, { state: { fresh: Date.now() } }),
+    })
+  if (can('documents.write')) create.push({ label: 'Upload documents', icon: 'upload', onSelect: () => navigate(`${base}/upload`) })
+  if (can('agreements.create'))
+    create.push({ label: 'New agreement for signing', icon: 'signature', onSelect: () => navigate(`${base}/signatures/new`) })
 
   return (
     <aside className="sidebar" id="sidebar" aria-label="Sidebar">
@@ -211,25 +331,56 @@ function Sidebar({
           </Link>
           <Button className="sidebar__close" variant="ghost" size="sm" icon="x" label="Close navigation" onClick={onClose} />
         </div>
-        {can('conversations.use') && (
-          <Button
-            variant="primary"
-            icon="plus"
-            className="sidebar__new"
-            title={tip('New conversation')}
-            onClick={() => navigate(`${base}/chat`, { state: { fresh: Date.now() } })}
-          >
-            <span className="sidebar__label">New conversation</span>
-          </Button>
+        {create.length > 0 && (
+          <Menu
+            label="Create new"
+            className="sidebar__create"
+            triggerClassName="btn btn--primary btn--md sidebar__new"
+            align="start"
+            trigger={
+              <>
+                <Icon name="plus" size={17} />
+                <span className="sidebar__label">New</span>
+                <Icon name="chevronDown" size={15} className="sidebar__new-caret" />
+              </>
+            }
+            items={create}
+          />
         )}
       </div>
       <div className="sidebar__scroll">
         <nav aria-label="Main" className="sidebar__nav">
-          <ul>{visible(primary).map(link)}</ul>
-          <p className="sidebar__section">
-            <span className="sidebar__label">{workspace.kind === 'organization' ? 'Organization' : 'Workspace'}</span>
-          </p>
-          <ul>{visible(admin).filter((item) => showMembers || !item.to.endsWith('/members')).map(link)}</ul>
+          <ul>{link({ to: `${base}/dashboard`, label: 'Home', icon: 'home' })}</ul>
+          {groups.map((group) => {
+            const items = visible(group.items)
+            if (!items.length) return null
+            // A closed group still opens for the page you're on; the icon rail shows every group.
+            const open = collapsed || !closedGroups.includes(group.id) || items.some(isHere)
+            return (
+              <div key={group.id} className={`sidebar__group${open ? '' : ' sidebar__group--closed'}`}>
+                {collapsed ? (
+                  <p className="sidebar__section" id={`nav-group-${group.id}`}>
+                    <span className="sidebar__label">{group.label}</span>
+                  </p>
+                ) : (
+                  <button
+                    type="button"
+                    className="sidebar__section sidebar__group-toggle"
+                    id={`nav-group-${group.id}`}
+                    aria-expanded={open}
+                    aria-controls={`nav-list-${group.id}`}
+                    onClick={() => toggleGroup(group.id)}
+                  >
+                    <span className="sidebar__label">{group.label}</span>
+                    <Icon name="chevronDown" size={14} className="sidebar__group-caret" />
+                  </button>
+                )}
+                <ul id={`nav-list-${group.id}`} aria-labelledby={`nav-group-${group.id}`}>
+                  {items.map(link)}
+                </ul>
+              </div>
+            )
+          })}
         </nav>
         {can('conversations.use') && <RecentConversations />}
       </div>
@@ -261,7 +412,7 @@ function RecentConversations() {
   return (
     <section className="sidebar__recent" aria-labelledby="recent-heading">
       <p className="sidebar__section" id="recent-heading">
-        Recent
+        Recent conversations
       </p>
       <ul>
         {data.items.map((c) => (

@@ -100,6 +100,7 @@ export function DashboardPage() {
     { label: 'Compare documents', icon: 'layers' as const, to: `${base}/extract`, show: can('documents.read') },
     { label: 'Extract information', icon: 'flask' as const, to: `${base}/extract`, show: can('documents.read') },
     { label: 'Find deadlines', icon: 'clock' as const, to: `${base}/deadlines`, show: can('documents.read') },
+    { label: 'Send for signature', icon: 'signature' as const, to: `${base}/signatures/new`, show: can('agreements.create') },
   ].filter((a) => a.show)
 
   return (
