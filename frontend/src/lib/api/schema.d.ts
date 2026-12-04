@@ -1699,7 +1699,7 @@ export interface paths {
         put?: never;
         /**
          * Ask a question in this conversation
-         * @description Send `Accept: text/event-stream` to stream the answer as Server-Sent Events (`message.created`, `answer.delta`…, then `answer.completed`, `answer.cancelled` or `answer.error`). Otherwise the call waits and returns the finished answer. Disconnecting cancels generation; the partial answer is saved as `cancelled`, never as `completed`.
+         * @description Send `Accept: text/event-stream` to stream the answer as Server-Sent Events (`message.created`, `answer.delta`…, then `answer.completed`, `answer.cancelled` or `answer.error`). Otherwise the call waits and returns the finished answer. Closing the stream (refresh, navigation) does **not** stop generation — only `POST …/cancel` does. Reattach with `GET …/messages/{id}/events`.
          */
         post: operations["send_message_api_v1_workspaces__workspace_id__conversations__conversation_id__messages_post"];
         delete?: never;
@@ -1759,6 +1759,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/workspaces/{workspace_id}/conversations/{conversation_id}/messages/{message_id}/events": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Follow an answer that is still generating
+         * @description Server-Sent Events for an assistant message. Use after a refresh while status is `streaming`. Closing this subscription does not cancel generation.
+         */
+        get: operations["follow_message_events_api_v1_workspaces__workspace_id__conversations__conversation_id__messages__message_id__events_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/workspaces/{workspace_id}/conversations/{conversation_id}/messages/{message_id}/feedback": {
         parameters: {
             query?: never;
@@ -1791,7 +1811,7 @@ export interface paths {
         put?: never;
         /**
          * Answer the latest question again (replaces the latest answer)
-         * @description Send `Accept: text/event-stream` to stream the answer as Server-Sent Events (`message.created`, `answer.delta`…, then `answer.completed`, `answer.cancelled` or `answer.error`). Otherwise the call waits and returns the finished answer. Disconnecting cancels generation; the partial answer is saved as `cancelled`, never as `completed`.
+         * @description Send `Accept: text/event-stream` to stream the answer as Server-Sent Events (`message.created`, `answer.delta`…, then `answer.completed`, `answer.cancelled` or `answer.error`). Otherwise the call waits and returns the finished answer. Closing the stream (refresh, navigation) does **not** stop generation — only `POST …/cancel` does. Reattach with `GET …/messages/{id}/events`.
          */
         post: operations["regenerate_message_api_v1_workspaces__workspace_id__conversations__conversation_id__messages__message_id__regenerate_post"];
         delete?: never;
@@ -10034,6 +10054,39 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["MessageCitationResponse"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    follow_message_events_api_v1_workspaces__workspace_id__conversations__conversation_id__messages__message_id__events_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                conversation_id: string;
+                message_id: string;
+                workspace_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/event-stream": unknown;
                 };
             };
             /** @description Validation Error */

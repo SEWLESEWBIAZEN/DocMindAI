@@ -15450,7 +15450,7 @@
         ]
       },
       "post": {
-        "description": "Send `Accept: text/event-stream` to stream the answer as Server-Sent Events (`message.created`, `answer.delta`\u2026, then `answer.completed`, `answer.cancelled` or `answer.error`). Otherwise the call waits and returns the finished answer. Disconnecting cancels generation; the partial answer is saved as `cancelled`, never as `completed`.",
+        "description": "Send `Accept: text/event-stream` to stream the answer as Server-Sent Events (`message.created`, `answer.delta`\u2026, then `answer.completed`, `answer.cancelled` or `answer.error`). Otherwise the call waits and returns the finished answer. Closing the stream (refresh, navigation) does **not** stop generation \u2014 only `POST \u2026/cancel` does. Reattach with `GET \u2026/messages/{id}/events`.",
         "operationId": "send_message_api_v1_workspaces__workspace_id__conversations__conversation_id__messages_post",
         "parameters": [
           {
@@ -15738,6 +15738,71 @@
         ]
       }
     },
+    "/api/v1/workspaces/{workspace_id}/conversations/{conversation_id}/messages/{message_id}/events": {
+      "get": {
+        "description": "Server-Sent Events for an assistant message. Use after a refresh while status is `streaming`. Closing this subscription does not cancel generation.",
+        "operationId": "follow_message_events_api_v1_workspaces__workspace_id__conversations__conversation_id__messages__message_id__events_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "conversation_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Conversation Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "message_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Message Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "workspace_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Workspace Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "text/event-stream": {}
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Follow an answer that is still generating",
+        "tags": [
+          "conversations"
+        ]
+      }
+    },
     "/api/v1/workspaces/{workspace_id}/conversations/{conversation_id}/messages/{message_id}/feedback": {
       "delete": {
         "operationId": "unrate_message_api_v1_workspaces__workspace_id__conversations__conversation_id__messages__message_id__feedback_delete",
@@ -15878,7 +15943,7 @@
     },
     "/api/v1/workspaces/{workspace_id}/conversations/{conversation_id}/messages/{message_id}/regenerate": {
       "post": {
-        "description": "Send `Accept: text/event-stream` to stream the answer as Server-Sent Events (`message.created`, `answer.delta`\u2026, then `answer.completed`, `answer.cancelled` or `answer.error`). Otherwise the call waits and returns the finished answer. Disconnecting cancels generation; the partial answer is saved as `cancelled`, never as `completed`.",
+        "description": "Send `Accept: text/event-stream` to stream the answer as Server-Sent Events (`message.created`, `answer.delta`\u2026, then `answer.completed`, `answer.cancelled` or `answer.error`). Otherwise the call waits and returns the finished answer. Closing the stream (refresh, navigation) does **not** stop generation \u2014 only `POST \u2026/cancel` does. Reattach with `GET \u2026/messages/{id}/events`.",
         "operationId": "regenerate_message_api_v1_workspaces__workspace_id__conversations__conversation_id__messages__message_id__regenerate_post",
         "parameters": [
           {

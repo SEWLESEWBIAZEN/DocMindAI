@@ -196,7 +196,7 @@ async def follow_message_events(
     ctx: WorkspaceCtx,
     conversations: ConversationServiceDep,
 ) -> StreamingResponse:
-    events = conversations.follow(ctx, conversation_id, message_id)
+    events = await conversations.follow(ctx, conversation_id, message_id)
     return follow_stream(events, message_id)
 
 
