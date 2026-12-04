@@ -4,12 +4,14 @@ from __future__ import annotations
 
 import re
 from collections.abc import Sequence
+from datetime import UTC
 
 from documind.application.ports import ChatMessage
 from documind.domain.processing.tokens import estimate_tokens
 from documind.domain.rag.context import neutralize
-from documind.domain.rag.models import BuiltContext, Turn
+from documind.domain.rag.models import BuiltContext, LibraryDocument, Turn
 from documind.domain.rag.prompts import (
+    LIBRARY_TEMPLATE,
     PROMPT_VERSION,
     SCOPE_TEMPLATE,
     SYSTEM_PROMPT,
@@ -25,6 +27,20 @@ _MARKERS = re.compile(r"\s*\[\d+(?:\s*[,;]\s*\d+)*\]")
 def strip_markers(text: str) -> str:
     """Earlier answers' [n] refer to earlier sources; drop them so they can't be confused."""
     return _MARKERS.sub("", text).strip()
+
+
+def library_block(library: Sequence[LibraryDocument], total: int) -> str:
+    """The asker's newest documents, so "which did I upload last?" has an answer."""
+    if not library:
+        return ""
+    lines = []
+    for i, doc in enumerate(library, start=1):
+        when = doc.uploaded_at.astimezone(UTC).strftime("%Y-%m-%d %H:%M UTC")
+        who = "by you" if doc.uploaded_by_asker else "by another member"
+        lines.append(f"{i}. {neutralize(doc.title)} | uploaded {when} {who} | {doc.status}")
+    return LIBRARY_TEMPLATE.format(
+        total=max(total, len(library)), shown=len(library), entries="\n".join(lines)
+    )
 
 
 def select_history(history: Sequence[Turn], *, max_turns: int, max_tokens: int) -> list[Turn]:
@@ -60,6 +76,8 @@ class PromptManager:
         history: Sequence[Turn] = (),
         *,
         scope_titles: Sequence[str] = (),
+        library: Sequence[LibraryDocument] = (),
+        library_total: int = 0,
     ) -> list[ChatMessage]:
         messages = [ChatMessage("system", SYSTEM_PROMPT)]
         for turn in history:
@@ -72,6 +90,7 @@ class PromptManager:
             )
             scope_block = SCOPE_TEMPLATE.format(titles=lines)
         user = USER_TEMPLATE.format(
+            library_block=library_block(library, library_total),
             scope_block=scope_block,
             sources=context.text,
             question=neutralize(question.strip()),

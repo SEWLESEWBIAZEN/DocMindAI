@@ -1,0 +1,68 @@
+{
+ "corpus": {
+  "description": "Organization A's main workspace. Uploaded in this order by the owner; the last one is the newest.",
+  "documents": [
+   "services-agreement-alpha",
+   "alpha-summary-sheet",
+   "price-schedule",
+   "employment-contract-001",
+   "office-guide",
+   "operations-memo-q2",
+   "leave-policy-fr",
+   "travel-policy",
+   "vendor-policy",
+   "invoice-2026-014",
+   "salary-bands-confidential",
+   "employee-handbook-long",
+   "financial-report-q1",
+   "board-minutes-april"
+  ],
+  "restricted": {
+   "HR": [
+    "salary-bands-confidential"
+   ]
+  }
+ },
+ "personal": {
+  "description": "Organization A owner's personal workspace.",
+  "documents": [
+   "personal-notes"
+  ],
+  "restricted": {}
+ },
+ "tenant_b": {
+  "description": "Organization B (another tenant, another owner).",
+  "documents": [
+   "tenant-b-strategy"
+  ],
+  "restricted": {}
+ },
+ "lab": {
+  "description": "Organization A's extraction and comparison workspace.",
+  "documents": [
+   "employment-contract-missing-salary",
+   "employment-contract-ambiguous-date",
+   "employment-contract-multi",
+   "payment-records",
+   "employment-contract-contradictory",
+   "employment-contract-invalid-number",
+   "employment-contract-table",
+   "employment-contract-scanned",
+   "employment-contract-long",
+   "supply-agreement-v1",
+   "supply-agreement-v1-copy",
+   "supply-agreement-wording",
+   "supply-agreement-dates",
+   "supply-agreement-amounts",
+   "supply-agreement-obligations",
+   "supply-agreement-no-law",
+   "supply-agreement-no-renewal",
+   "supply-agreement-parties",
+   "supply-agreement-missing-sections",
+   "supply-agreement-draft",
+   "supply-agreement-subtle",
+   "supply-agreement-multi"
+  ],
+  "restricted": {}
+ }
+}

@@ -35,7 +35,7 @@ from sqlalchemy import (
 from sqlalchemy.dialects.postgresql import TSQUERY
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from documind.domain.rag.models import RetrievedChunk
+from documind.domain.rag.models import LibraryDocument, RetrievedChunk
 from documind.infrastructure.database.models import (
     Document,
     DocumentChunk,
@@ -133,6 +133,29 @@ def _to_domain(
         vector_similarity=similarity,
         keyword_rank=keyword_rank,
     )
+
+
+def _documents_in(scope: SearchScope) -> list[ColumnElement[bool]]:
+    """Non-archived documents of the workspace the viewer may see, within the selection."""
+    conditions: list[ColumnElement[bool]] = [
+        Document.workspace_id == scope.workspace_id,
+        Document.archived_at.is_(None),
+        document_visible(Document.id, scope.viewer),
+    ]
+    if scope.restricted:
+        selected: list[ColumnElement[bool]] = []
+        if scope.document_ids:
+            selected.append(Document.id.in_(scope.document_ids))
+        if scope.collection_ids:
+            selected.append(
+                exists().where(
+                    DocumentCollectionItem.workspace_id == scope.workspace_id,
+                    DocumentCollectionItem.document_id == Document.id,
+                    DocumentCollectionItem.collection_id.in_(scope.collection_ids),
+                )
+            )
+        conditions.append(or_(*selected) if selected else false())
+    return conditions
 
 
 class RetrievalRepository:
@@ -289,26 +312,11 @@ class RetrievalRepository:
         """
         if scope.empty:
             return [], 0
-        conditions: list[ColumnElement[bool]] = [
-            Document.workspace_id == scope.workspace_id,
+        conditions = [
+            *_documents_in(scope),
             Document.status == "ready",
-            Document.archived_at.is_(None),
             Document.current_version_id.is_not(None),
-            document_visible(Document.id, scope.viewer),
         ]
-        if scope.restricted:
-            selected: list[ColumnElement[bool]] = []
-            if scope.document_ids:
-                selected.append(Document.id.in_(scope.document_ids))
-            if scope.collection_ids:
-                selected.append(
-                    exists().where(
-                        DocumentCollectionItem.workspace_id == scope.workspace_id,
-                        DocumentCollectionItem.document_id == Document.id,
-                        DocumentCollectionItem.collection_id.in_(scope.collection_ids),
-                    )
-                )
-            conditions.append(or_(*selected) if selected else false())
         total = int(
             (
                 await self._s.execute(select(func.count()).select_from(Document).where(*conditions))
@@ -326,6 +334,45 @@ class RetrievalRepository:
         ).all()
         docs = [
             DocumentAvailability(row.id, row.title, row.status, row.archived_at is not None)
+            for row in rows
+        ]
+        return docs, total
+
+    async def recent_documents(
+        self, scope: SearchScope, *, asker: uuid.UUID | None, limit: int
+    ) -> tuple[list[LibraryDocument], int]:
+        """Documents visible in ``scope``, newest upload first, whatever their processing
+        status, with the total before the limit. ``asker`` marks their own uploads."""
+        if scope.empty or limit <= 0:
+            return [], 0
+        conditions = _documents_in(scope)
+        total = int(
+            (
+                await self._s.execute(select(func.count()).select_from(Document).where(*conditions))
+            ).scalar_one()
+        )
+        if total == 0:
+            return [], 0
+        rows = (
+            await self._s.execute(
+                select(
+                    Document.title,
+                    Document.created_at,
+                    Document.status,
+                    Document.uploaded_by_user_id,
+                )
+                .where(*conditions)
+                .order_by(Document.created_at.desc(), Document.id.desc())
+                .limit(limit)
+            )
+        ).all()
+        docs = [
+            LibraryDocument(
+                title=row.title,
+                uploaded_at=row.created_at,
+                status=row.status,
+                uploaded_by_asker=asker is not None and row.uploaded_by_user_id == asker,
+            )
             for row in rows
         ]
         return docs, total

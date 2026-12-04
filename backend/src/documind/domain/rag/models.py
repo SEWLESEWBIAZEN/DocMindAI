@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import uuid
 from dataclasses import dataclass
+from datetime import datetime
 
 
 @dataclass(frozen=True, slots=True)
@@ -22,6 +23,17 @@ class RetrievedChunk:
     keyword_rank: float | None = None
     #: Set for public-web hits used when workspace web search is enabled.
     url: str | None = None
+
+
+@dataclass(frozen=True, slots=True)
+class LibraryDocument:
+    """A document the asker can see, for questions about the documents themselves
+    ("which did I upload last?") rather than their content."""
+
+    title: str
+    uploaded_at: datetime
+    status: str
+    uploaded_by_asker: bool
 
 
 @dataclass(frozen=True, slots=True)

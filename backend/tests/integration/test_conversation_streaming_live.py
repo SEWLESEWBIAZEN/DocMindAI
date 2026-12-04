@@ -163,8 +163,11 @@ def test_cancel_mid_stream(setup: tuple[Api, dict[str, str], str, str], mailbox:
         stored = client.get(f"{base(w)}/{cid}/messages/{mid}", headers=h).json()
         assert stored["status"] == "cancelled"
         # The conversation accepts the next question right away.
-        r2 = client.post(f"{base(w)}/{cid}/messages", json={"content": "x"}, headers=h, timeout=5)
-        assert r2.status_code != 409
+        # Streamed: with documents in the workspace the model answers even "x".
+        with client.stream(
+            "POST", f"{base(w)}/{cid}/messages", json={"content": "x"}, headers=headers, timeout=5
+        ) as r2:
+            assert r2.status_code == 200
 
 
 def test_client_disconnect_keeps_generating(

@@ -135,8 +135,9 @@ def _empty_bucket(client: Any, bucket: str) -> None:
             client.delete_object(Bucket=bucket, Key=obj["Key"])
 
 
-@pytest.fixture
-def identity_settings(live_settings: Settings, migrated_test_db: str, test_bucket: str) -> Settings:
+def app_test_settings(live_settings: Settings, database_url: str, bucket: str) -> Settings:
+    """Settings for an app under test: the test database, Redis db and bucket, local AI,
+    fast password hashing and generous rate limits. Shared with the AI evaluation."""
     redis_url = make_url(live_settings.redis_url.get_secret_value()).set(
         database=str(TEST_REDIS_DB)
     )
@@ -144,7 +145,7 @@ def identity_settings(live_settings: Settings, migrated_test_db: str, test_bucke
         update={
             "environment": Environment.TEST,
             "log_level": "WARNING",
-            "database_url": SecretStr(migrated_test_db),
+            "database_url": SecretStr(database_url),
             "redis_url": SecretStr(redis_url.render_as_string(hide_password=False)),
             "auth_cookie_secure": False,  # TestClient talks plain http
             "password_hash_time_cost": 1,
@@ -157,7 +158,7 @@ def identity_settings(live_settings: Settings, migrated_test_db: str, test_bucke
             "rate_limit_refresh_per_ip": 1000,
             "rate_limit_mfa_per_user": 1000,
             "public_app_url": "https://app.test.example",
-            "s3_bucket": test_bucket,
+            "s3_bucket": bucket,
             "embedding_provider": "local",
             "llm_provider": "local",
             "rate_limit_ai_per_user": 1000,
@@ -169,6 +170,11 @@ def identity_settings(live_settings: Settings, migrated_test_db: str, test_bucke
             ),
         }
     )
+
+
+@pytest.fixture
+def identity_settings(live_settings: Settings, migrated_test_db: str, test_bucket: str) -> Settings:
+    return app_test_settings(live_settings, migrated_test_db, test_bucket)
 
 
 async def _reset_state(settings: Settings) -> None:

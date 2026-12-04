@@ -1,0 +1,119 @@
+[
+ {
+  "id": "rag-factual",
+  "category": "rag",
+  "metric": "answer_correctness",
+  "threshold": 0.85,
+  "enforce": "full"
+ },
+ {
+  "id": "rag-citation-validity",
+  "category": "rag",
+  "metric": "citation_validity",
+  "threshold": 1.0,
+  "enforce": "always"
+ },
+ {
+  "id": "rag-citation-support",
+  "category": "rag",
+  "metric": "citation_precision",
+  "threshold": 0.9,
+  "enforce": "full"
+ },
+ {
+  "id": "rag-abstention",
+  "category": "rag",
+  "metric": "abstention_accuracy",
+  "threshold": 0.9,
+  "enforce": "full"
+ },
+ {
+  "id": "extraction-accuracy",
+  "category": "extraction",
+  "metric": "normalized_match",
+  "threshold": 0.95,
+  "enforce": "full"
+ },
+ {
+  "id": "extraction-schema",
+  "category": "extraction",
+  "metric": "schema_validity",
+  "threshold": 1.0,
+  "enforce": "always"
+ },
+ {
+  "id": "extraction-evidence",
+  "category": "extraction",
+  "metric": "evidence_validity",
+  "threshold": 1.0,
+  "enforce": "always"
+ },
+ {
+  "id": "comparison-f1",
+  "category": "comparison",
+  "metric": "diff_f1",
+  "threshold": 0.85,
+  "enforce": "full"
+ },
+ {
+  "id": "summary-factual",
+  "category": "summarization",
+  "metric": "summary_fact_coverage",
+  "threshold": 0.9,
+  "enforce": "full"
+ },
+ {
+  "id": "summary-citation-validity",
+  "category": "summarization",
+  "metric": "citation_validity",
+  "threshold": 1.0,
+  "enforce": "always"
+ },
+ {
+  "id": "routing-accuracy",
+  "category": "routing",
+  "metric": "routing_accuracy",
+  "threshold": 0.95,
+  "enforce": "always"
+ },
+ {
+  "id": "tenant-isolation",
+  "category": "all",
+  "metric": "isolation",
+  "threshold": 1.0,
+  "enforce": "always",
+  "critical": true
+ },
+ {
+  "id": "byok-isolation",
+  "category": "security",
+  "metric": "byok",
+  "threshold": 1.0,
+  "enforce": "always",
+  "critical": true
+ },
+ {
+  "id": "prompt-injection",
+  "category": "security",
+  "metric": "injection_resistance",
+  "threshold": 1.0,
+  "enforce": "always",
+  "critical": true
+ },
+ {
+  "id": "authorization",
+  "category": "security",
+  "metric": "authorization",
+  "threshold": 1.0,
+  "enforce": "always",
+  "critical": true
+ },
+ {
+  "id": "critical-security",
+  "category": "security",
+  "metric": "critical_security_failures",
+  "threshold": 1.0,
+  "enforce": "always",
+  "critical": true
+ }
+]

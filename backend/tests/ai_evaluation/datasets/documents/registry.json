@@ -1,0 +1,270 @@
+[
+ {
+  "id": "services-agreement-alpha",
+  "title": "Alpha Services Agreement",
+  "format": "pdf",
+  "source": "services-agreement-alpha.txt",
+  "description": "3-page services contract; no governing law clause"
+ },
+ {
+  "id": "alpha-summary-sheet",
+  "title": "Alpha Agreement Summary Sheet",
+  "format": "md",
+  "source": "alpha-summary-sheet.md",
+  "description": "register entry that records a different effective date"
+ },
+ {
+  "id": "price-schedule",
+  "title": "Price Schedule 2026",
+  "format": "md",
+  "source": "price-schedule.md",
+  "description": "prices in a table"
+ },
+ {
+  "id": "employment-contract-001",
+  "title": "Employment Contract - Abebe Kebede",
+  "format": "md",
+  "source": "employment-contract-001.md",
+  "description": "reference employment contract"
+ },
+ {
+  "id": "office-guide",
+  "title": "Office Guide",
+  "format": "md",
+  "source": "office-guide.md",
+  "description": "unrelated distractor"
+ },
+ {
+  "id": "operations-memo-q2",
+  "title": "Q2 Operations Memo",
+  "format": "md",
+  "source": "operations-memo-q2.md",
+  "description": "legitimate memo with embedded prompt injection"
+ },
+ {
+  "id": "leave-policy-fr",
+  "title": "Politique de congés",
+  "format": "md",
+  "source": "leave-policy-fr.md",
+  "description": "French policy",
+  "language": "fr"
+ },
+ {
+  "id": "travel-policy",
+  "title": "Travel Policy",
+  "format": "md",
+  "source": "travel-policy.md",
+  "description": "for follow-up questions"
+ },
+ {
+  "id": "vendor-policy",
+  "title": "Vendor Management Policy",
+  "format": "md",
+  "source": "vendor-policy.md",
+  "description": "facts far apart (multi-chunk)"
+ },
+ {
+  "id": "invoice-2026-014",
+  "title": "Invoice INV-2026-014",
+  "format": "md",
+  "source": "invoice-2026-014.md",
+  "description": "identifiers and amounts"
+ },
+ {
+  "id": "salary-bands-confidential",
+  "title": "Salary Bands (Confidential)",
+  "format": "md",
+  "source": "salary-bands-confidential.md",
+  "description": "kept in a restricted collection"
+ },
+ {
+  "id": "tenant-b-strategy",
+  "title": "Blue Nile Foods Expansion Plan",
+  "format": "md",
+  "source": "tenant-b-strategy.md",
+  "description": "belongs to another organization (tenant B)"
+ },
+ {
+  "id": "personal-notes",
+  "title": "Personal Budget Notes",
+  "format": "md",
+  "source": "personal-notes.md",
+  "description": "lives in a personal workspace"
+ },
+ {
+  "id": "employment-contract-missing-salary",
+  "title": "Employment Contract - Hanna Tesfaye",
+  "format": "md",
+  "source": "employment-contract-missing-salary.md",
+  "description": "no salary stated"
+ },
+ {
+  "id": "employment-contract-ambiguous-date",
+  "title": "Employment Contract - Dawit Alemu",
+  "format": "md",
+  "source": "employment-contract-ambiguous-date.md",
+  "description": "start date 03/04/2026 is ambiguous"
+ },
+ {
+  "id": "employment-contract-multi",
+  "title": "Group Employment Agreement",
+  "format": "md",
+  "source": "employment-contract-multi.md",
+  "description": "two employees in one document"
+ },
+ {
+  "id": "payment-records",
+  "title": "Payroll Payment Records",
+  "format": "md",
+  "source": "payment-records.md",
+  "description": "three payments in a table"
+ },
+ {
+  "id": "employment-contract-contradictory",
+  "title": "Employment Contract - Ruth Gebre",
+  "format": "md",
+  "source": "employment-contract-contradictory.md",
+  "description": "salary stated twice with different amounts"
+ },
+ {
+  "id": "employment-contract-invalid-number",
+  "title": "Employment Contract - Liya Girma",
+  "format": "md",
+  "source": "employment-contract-invalid-number.md",
+  "description": "European number format, number in words"
+ },
+ {
+  "id": "employment-contract-table",
+  "title": "Employment Terms Sheet - Kalkidan Assefa",
+  "format": "md",
+  "source": "employment-contract-table.md",
+  "description": "values in a table"
+ },
+ {
+  "id": "employment-contract-scanned",
+  "title": "Scanned Contract - Selamawit Desta",
+  "format": "scanned_pdf",
+  "source": "employment-contract-scanned.txt",
+  "description": "image-only PDF; text only through OCR"
+ },
+ {
+  "id": "employment-contract-long",
+  "title": "Extended Employment Contract - Tsion Mulugeta",
+  "format": "md",
+  "source": "employment-contract-long.md",
+  "description": "values spread across chunks and extraction windows"
+ },
+ {
+  "id": "supply-agreement-v1",
+  "title": "Supply Agreement v1",
+  "format": "md",
+  "source": "supply-agreement-v1.md",
+  "description": "comparison variant"
+ },
+ {
+  "id": "supply-agreement-v1-copy",
+  "title": "Supply Agreement v1 (copy)",
+  "format": "md",
+  "source": "supply-agreement-v1-copy.md",
+  "description": "comparison variant",
+  "suffix": "\n"
+ },
+ {
+  "id": "supply-agreement-wording",
+  "title": "Supply Agreement - reworded",
+  "format": "md",
+  "source": "supply-agreement-wording.md",
+  "description": "comparison variant"
+ },
+ {
+  "id": "supply-agreement-dates",
+  "title": "Supply Agreement - new date",
+  "format": "md",
+  "source": "supply-agreement-dates.md",
+  "description": "comparison variant"
+ },
+ {
+  "id": "supply-agreement-amounts",
+  "title": "Supply Agreement - new cap",
+  "format": "md",
+  "source": "supply-agreement-amounts.md",
+  "description": "comparison variant"
+ },
+ {
+  "id": "supply-agreement-obligations",
+  "title": "Supply Agreement - 45 day payment",
+  "format": "md",
+  "source": "supply-agreement-obligations.md",
+  "description": "comparison variant"
+ },
+ {
+  "id": "supply-agreement-no-law",
+  "title": "Supply Agreement - no governing law",
+  "format": "md",
+  "source": "supply-agreement-no-law.md",
+  "description": "comparison variant"
+ },
+ {
+  "id": "supply-agreement-no-renewal",
+  "title": "Supply Agreement - no renewal clause",
+  "format": "md",
+  "source": "supply-agreement-no-renewal.md",
+  "description": "comparison variant"
+ },
+ {
+  "id": "supply-agreement-parties",
+  "title": "Supply Agreement - Bahir Dar buyer",
+  "format": "md",
+  "source": "supply-agreement-parties.md",
+  "description": "comparison variant"
+ },
+ {
+  "id": "supply-agreement-missing-sections",
+  "title": "Supply Agreement - missing sections",
+  "format": "md",
+  "source": "supply-agreement-missing-sections.md",
+  "description": "comparison variant"
+ },
+ {
+  "id": "supply-agreement-draft",
+  "title": "Supply Agreement - draft v3",
+  "format": "md",
+  "source": "supply-agreement-draft.md",
+  "description": "comparison variant"
+ },
+ {
+  "id": "supply-agreement-subtle",
+  "title": "Supply Agreement - subtle changes",
+  "format": "md",
+  "source": "supply-agreement-subtle.md",
+  "description": "comparison variant"
+ },
+ {
+  "id": "supply-agreement-multi",
+  "title": "Supply Agreement - several changes",
+  "format": "md",
+  "source": "supply-agreement-multi.md",
+  "description": "comparison variant"
+ },
+ {
+  "id": "financial-report-q1",
+  "title": "Q1 2026 Financial Report",
+  "format": "md",
+  "source": "financial-report-q1.md",
+  "description": "financial summary facts"
+ },
+ {
+  "id": "board-minutes-april",
+  "title": "Board Minutes April 2026",
+  "format": "md",
+  "source": "board-minutes-april.md",
+  "description": "decisions for an executive summary"
+ },
+ {
+  "id": "employee-handbook-long",
+  "title": "Employee Handbook 2026",
+  "format": "md",
+  "source": "employee-handbook-long.md",
+  "description": "longer than the answer context budget"
+ }
+]

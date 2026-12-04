@@ -67,6 +67,9 @@ addopts = ["-ra", "--strict-markers", "-m", "not integration and not live"]
 markers = [
     "integration: requires running PostgreSQL, Redis and S3-compatible storage",
     "live: calls real external services (opt-in; see docs/production-readiness/02)",
+    "deterministic: AI evaluation checks that need no database, network or model",
+    "ai_eval: AI evaluation benchmark cases (tests/ai_evaluation)",
+    "full_ai: AI evaluation that needs a configured model provider (opt-in)",
 ]
 filterwarnings = [
     "error::DeprecationWarning:documind.*",
@@ -108,6 +111,6 @@ ignore_missing_imports = true
 [[tool.mypy.overrides]]
 module = ["tests.unit.test_extractors",
     "tests.unit.test_figures", "tests.integration.test_processing_pipeline",
-    "tests.unit.test_signing_pdf"]
+    "tests.unit.test_signing_pdf", "tests.ai_evaluation.framework.harness"]
 disallow_untyped_calls = false
 warn_return_any = false

@@ -133,7 +133,7 @@ def test_prompt_includes_documents_in_scope_inventory() -> None:
     for title in titles:
         assert title in user
     assert "8. Book Eight" in user
-    assert PROMPT_VERSION == "rag-answer-v3"
+    assert PROMPT_VERSION == "rag-answer-v4"
     assert "documents_in_scope" in SYSTEM_PROMPT
     assert "Do not treat a question about each/all documents as ambiguous" in SYSTEM_PROMPT
     assert COVERAGE_DOCUMENT_LIMIT >= 8

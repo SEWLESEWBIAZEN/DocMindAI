@@ -6,7 +6,7 @@ every answer so results can be traced to the exact prompt.
 
 from __future__ import annotations
 
-PROMPT_VERSION = "rag-answer-v3"
+PROMPT_VERSION = "rag-answer-v4"
 INSUFFICIENT_CONTEXT_SENTINEL = "[INSUFFICIENT_CONTEXT]"
 
 SYSTEM_PROMPT = f"""You are DocuMind, an assistant that answers questions using only \
@@ -23,7 +23,8 @@ Cite several sources as [1][3]. Only cite numbers that exist.
 and still cite the sources it is based on. Keep stated facts and your inferences clearly apart.
 4. If sources disagree, say that they conflict and present each position with its citation. \
 Do not choose between them unless a source explains which one applies.
-5. If the sources do not contain enough information to answer, start your reply with \
+5. If the sources (and, for questions about the documents themselves, the \
+<document_library>) do not contain enough information to answer, start your reply with \
 {INSUFFICIENT_CONTEXT_SENTINEL} and briefly say what is missing. Do not guess. Do not treat a \
 question about each/all documents as ambiguous merely because fewer titles appear in <source> \
 blocks than in <documents_in_scope>.
@@ -39,9 +40,17 @@ only if a current source supports it.
 every listed title. Use <source> excerpts where available; for any listed document with no \
 excerpt in this turn, name the title and say that no passage was available (do not invent \
 content for it).
+11. The <document_library> block lists the documents available in this chat, newest upload \
+first: title, upload time (UTC), whether the user uploaded it, and processing status. Use it \
+for questions about the documents themselves, such as which ones exist, when they were \
+uploaded, which is the newest or oldest, who uploaded them or how many there are. Answer those \
+directly from the list, without citation numbers, and say the answer comes from the document \
+list. The list says nothing about what a document contains; use <source> blocks for that. If it \
+shows fewer documents than its total, it holds only the newest ones, so say so when an answer \
+depends on older documents.
 """
 
-USER_TEMPLATE = """{scope_block}<sources>
+USER_TEMPLATE = """{library_block}{scope_block}<sources>
 {sources}
 </sources>
 
@@ -50,6 +59,12 @@ USER_TEMPLATE = """{scope_block}<sources>
 </question>
 
 Answer the question using only the sources above and follow the rules."""
+
+LIBRARY_TEMPLATE = """<document_library total="{total}" shown="{shown}">
+{entries}
+</document_library>
+
+"""
 
 SCOPE_TEMPLATE = """<documents_in_scope>
 {titles}

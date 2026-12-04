@@ -16,7 +16,7 @@ from documind.domain.identity.policies import WorkspaceContext
 from documind.domain.processing.errors import ProcessingError, ProviderAccessError
 from documind.domain.rag.coverage import COVERAGE_DOCUMENT_LIMIT, diversify_chunks
 from documind.domain.rag.fusion import reciprocal_rank_fusion
-from documind.domain.rag.models import RetrievedChunk
+from documind.domain.rag.models import LibraryDocument, RetrievedChunk
 from documind.infrastructure.database.repositories.retrieval import (
     RetrievalRepository,
     SearchScope,
@@ -24,6 +24,8 @@ from documind.infrastructure.database.repositories.retrieval import (
 from documind.infrastructure.database.repositories.visibility import viewer_of
 
 MAX_QUERY_CHARS = 2000
+#: Newest documents listed with every question, for questions about the documents themselves.
+LIBRARY_LIMIT = 20
 
 RetrievalMode = Literal["vector", "hybrid"]
 
@@ -92,6 +94,9 @@ class RetrievalResult:
     query_tokens: int
     #: Authoritative titles when the question needs every in-scope document.
     scoped_documents: tuple[ScopedDocument, ...] = ()
+    #: Newest documents in scope, with upload dates ("which did I upload last?").
+    library: tuple[LibraryDocument, ...] = ()
+    library_total: int = 0
 
 
 def fuse(
@@ -236,8 +241,18 @@ class RetrievalService:
         if cover_all_documents:
             chunks, scoped, coverage_warnings = await self._cover_documents(scope, chunks, k)
             warnings.extend(coverage_warnings)
+        library, library_total = await self._repo.recent_documents(
+            scope, asker=ctx.user_id, limit=LIBRARY_LIMIT
+        )
         return RetrievalResult(
-            chunks, warnings, mode, self._embedder.model, batch.input_tokens, scoped
+            chunks,
+            warnings,
+            mode,
+            self._embedder.model,
+            batch.input_tokens,
+            scoped,
+            tuple(library),
+            library_total,
         )
 
     async def _cover_documents(
