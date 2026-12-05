@@ -117,17 +117,26 @@ export function AskDocuMind() {
   // Arriving from a link to the agent (hero, header, sign-in forms): bring the box into
   // view and put the cursor in it. The section renders only once it is known to be on.
   const ready = Boolean(info?.enabled)
+  const maxChars = info?.max_question_chars ?? 500
   useEffect(() => {
     if (!ready) return
     const focus = () => {
       if (window.location.hash !== '#ask') return
-      document.getElementById('ask')?.scrollIntoView({ block: 'start' })
+      // A question chosen elsewhere (an icon on the sign-in page): fill it in, never send it.
+      const url = new URL(window.location.href)
+      const asked = url.searchParams.get('ask')
+      if (asked) {
+        setDraft(asked.slice(0, maxChars))
+        url.searchParams.delete('ask')
+        window.history.replaceState(window.history.state, '', url)
+      }
+      document.getElementById('ask')?.scrollIntoView?.({ block: 'start' })
       input.current?.focus({ preventScroll: true })
     }
     focus()
     window.addEventListener('hashchange', focus)
     return () => window.removeEventListener('hashchange', focus)
-  }, [ready])
+  }, [ready, maxChars])
 
   useEffect(() => {
     const el = thread.current

@@ -54,6 +54,7 @@ function mockFetch(post: () => Response, info: unknown = INFO) {
 afterEach(() => {
   vi.unstubAllGlobals()
   resetAskInfo()
+  window.history.replaceState(null, '', '/')
 })
 
 describe('AskDocuMind', () => {
@@ -100,6 +101,18 @@ describe('AskDocuMind', () => {
     expect(JSON.parse(second[1]!.body as string).history).toEqual([
       { question: 'Does it support SSO?', answer: ANSWER.answer },
     ])
+  })
+
+  it('fills in a question chosen on another page, without sending it', async () => {
+    mockReducedMotion()
+    const fetchMock = mockFetch(() => json(ANSWER))
+    window.history.replaceState(null, '', '/?ask=How%20does%20DocuMind%20work%20with%20PDF%20files%3F#ask')
+    render(<AskDocuMind />)
+    const box = await screen.findByRole('textbox', { name: /your question/i })
+    await waitFor(() => expect(box).toHaveValue('How does DocuMind work with PDF files?'))
+    expect(box).toHaveFocus()
+    expect(window.location.search).toBe('')
+    expect(fetchMock.mock.calls.filter(([, init]) => init?.method === 'POST')).toHaveLength(0)
   })
 
   it('explains a rate limit kindly', async () => {

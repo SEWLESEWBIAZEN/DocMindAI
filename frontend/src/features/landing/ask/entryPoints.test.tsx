@@ -66,11 +66,20 @@ describe('links to the agent', () => {
     expect(link).toHaveAttribute('href', '/#ask')
     const field = container.querySelector('.auth-sparkles')!
     expect(field).toHaveAttribute('aria-hidden', 'true')
-    const sparkles = field.querySelectorAll('a.auth-sparkle')
-    expect(sparkles.length).toBeGreaterThanOrEqual(5)
-    for (const sparkle of sparkles) {
-      expect(sparkle).toHaveAttribute('href', '/#ask')
-      expect(sparkle).toHaveAttribute('tabindex', '-1') // the link card is the keyboard path
+    const floaters = [...field.querySelectorAll('a.auth-float')]
+    expect(floaters.length).toBeGreaterThanOrEqual(8)
+    for (const floater of floaters) {
+      expect(floater.getAttribute('href')).toMatch(/^\/(\?ask=[^#]+)?#ask$/)
+      expect(floater).toHaveAttribute('tabindex', '-1') // the link card is the keyboard path
+    }
+    // Sparkles open the agent; platform topics (PDF, signing, privacy…) open it with a question.
+    expect(floaters.filter((f) => f.classList.contains('auth-float--sparkle')).length).toBeGreaterThan(0)
+    const topics = floaters.filter((f) => !f.classList.contains('auth-float--sparkle'))
+    expect(topics.length).toBeGreaterThan(0)
+    for (const topic of topics) {
+      const question = new URL(topic.getAttribute('href')!, 'https://x').searchParams.get('ask')!
+      expect(question).toMatch(/\?$/)
+      expect(topic.getAttribute('title')).toContain(question)
     }
   })
 
