@@ -1,8 +1,9 @@
-# ADR 0042: Conversational memory and feedback
+# ADR 0043: Conversational memory and feedback
 
 - Status: Accepted
 - Date: 2026-12-04
-- Builds on: ADR 0016 (private conversations), ADR 0021 (data planes), ADR 0038 (answer feedback)
+- Builds on: ADR 0016 (private conversations), ADR 0021 (data planes), ADR 0038 (answer feedback),
+  ADR 0042 (personalized knowledge synthesis: the answer pipeline memories join)
 
 ## Context
 
@@ -75,7 +76,7 @@ meaning.
 - **Embedded like documents.** Each memory's `content` is embedded with the workspace's
   own embedding model, the one its documents use, so BYOK, metering (`memory_index`) and
   provider settings apply. The vector is stored on the memory itself (`embedding`,
-  `embedding_model`; migrations `0028` / `dp0009`), so a forgotten memory can't linger
+  `embedding_model`; migrations `0029` / `dp0010`), so a forgotten memory can't linger
   in a separate index.
   - This happens when a memory is kept or updated, after the commit. It is best effort:
     if the provider is down, the memory is still kept.
@@ -116,7 +117,7 @@ meaning.
 
   Memory text is neutralized, and every `<` and `>` in it is replaced, so it can't open or
   close a block.
-- Precedence, stated in `MEMORY_RULES` (rules 12–15, appended to the system prompt only
+- Precedence, stated in `MEMORY_RULES` (rules 18–21, appended to the system prompt only
   when there is something to recall):
   1. The latest message wins over anything remembered.
   2. Documents win when the question is about what a document says.
@@ -125,7 +126,7 @@ meaning.
   4. Personal memory shapes how to answer, not what is true.
 - Workspace knowledge alone counts as something to answer from. Personal memory alone
   does not.
-- The prompt version becomes `rag-answer-v4+memory-v1` only when memories were used, so
+- The prompt version becomes `rag-answer-v5+memory-v1` only when memories were used, so
   answers stay comparable.
 - An answer that used memories carries the `memory_used` notice ("This answer took into
   account …"), but only when the model was actually called with them.
@@ -154,8 +155,8 @@ meaning.
 - **Tables:** `memory_suggestions`, `memories`, `memory_revisions`, `learning_feedback` and
   `regression_cases` live in the workspace's data plane (ADR 0021), with composite
   `(id, workspace_id)` foreign keys.
-  - Migrations: `0027` (shared database) and `dp0008` (dedicated data planes); memory
-    embeddings in `0028` and `dp0009`.
+  - Migrations: `0028` (shared database) and `dp0009` (dedicated data planes); memory
+    embeddings in `0029` and `dp0010`.
 - **Personal scope:** personal rows are keyed by `(workspace_id, owner_user_id)`. Every
   query filters by owner, and admins get `404`.
 - **Uniqueness:** partial unique indexes allow one active memory per key, per owner or
@@ -180,7 +181,7 @@ meaning.
 ### Permissions
 
 - `knowledge.approve` and `learning.review` are new. They are granted to owners and admins,
-  and seeded by migration `0027`.
+  and seeded by migration `0028`.
 - Members and viewers use personal memory (`conversations.use`).
 - Every rule is enforced in the services. The UI only hides actions.
 

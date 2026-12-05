@@ -1,4 +1,4 @@
-"""Conversational memory (ADR 0042): pure domain rules.
+"""Conversational memory (ADR 0043): pure domain rules.
 
 Detection, the agent-facing wording, sensitive-data refusal, correction
 classification, lifecycle transitions and how memories reach the prompt.

@@ -1,4 +1,4 @@
-"""Conversational memory (ADR 0042): what the assistant remembers, and corrections.
+"""Conversational memory (ADR 0043): what the assistant remembers, and corrections.
 
 Personal memories are private to their owner in this workspace; workspace
 knowledge needs ``knowledge.approve`` to become active or be forgotten; feedback

@@ -35,7 +35,7 @@ from documind.core.config import Settings
 from documind.main import create_app
 from tests.ai_evaluation.framework.checks import CitationView, ExtractedValue, SourceView
 from tests.ai_evaluation.framework.dataset_loader import Dataset
-from tests.ai_evaluation.framework.models import DocumentSpec, SchemaSpec
+from tests.ai_evaluation.framework.models import CAREER_WORKSPACES, DocumentSpec, SchemaSpec
 from tests.ai_evaluation.framework.provider_adapters import PromptRecord, RecordingLLM
 from tests.integration.conftest import Api, Mailbox, RecordingDispatcher, _reset_state
 from tests.integration.test_processing_pipeline import sql
@@ -210,6 +210,10 @@ class Bench:
         tenant_b = self.headers["tenant_b"] = api.signup(EMAILS["tenant_b"], name="Org B Owner")
         org_b = str(api.create_org(tenant_b, "Blue Nile Foods")["id"])
         ids = {"corpus": org_a, "lab": lab, "personal": personal, "tenant_b": org_b}
+        # Career workspaces (personalized synthesis, ADR 0042): only when requested.
+        for name in workspaces:
+            if name in CAREER_WORKSPACES:
+                ids[name] = str(api.create_org(owner, f"Career {name}")["id"])
         for name, wid in ids.items():
             assign(api, wid, "pro")
             self.spaces[name] = Space(name, wid, "tenant_b" if name == "tenant_b" else "owner")
@@ -217,6 +221,20 @@ class Bench:
         for name in dict.fromkeys([*workspaces, "personal", "tenant_b"]):
             self._fill(self.spaces[name])
         self.process()
+        for name in workspaces:
+            space = self.spaces[name]
+            for doc_id in self.dataset.workspaces[name].profiles:
+                r = api.client.put(
+                    f"/api/v1/workspaces/{space.id}/documents/{space.documents[doc_id]}/profile",
+                    headers=self.headers[space.owner],
+                )
+                assert r.status_code == 200, r.text
+        tenant_cv = self.spaces["tenant_b"].documents.get("cv-tenant-b")
+        if tenant_cv:  # designated in its own tenant: must still never leak
+            r = api.client.put(
+                f"/api/v1/workspaces/{org_b}/documents/{tenant_cv}/profile", headers=tenant_b
+            )
+            assert r.status_code == 200, r.text
         for name in workspaces:
             space = self.spaces[name]
             for col in self.dataset.workspaces[name].restricted:

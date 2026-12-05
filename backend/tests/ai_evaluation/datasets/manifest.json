@@ -1,6 +1,6 @@
 {
  "name": "DocuMind AI benchmark",
- "version": "1.0.0",
+ "version": "1.1.0",
  "description": "Synthetic documents and cases; no real customer data or credentials.",
  "documents": "documents/registry.json",
  "schemas": "extraction/schemas.json",
@@ -13,6 +13,7 @@
   "summarization": "summarization/cases.jsonl",
   "routing": "routing/cases.jsonl",
   "security": "security/cases.jsonl",
+  "personalized": "personalized/cases.jsonl",
   "learning": "learning/cases.jsonl"
  },
  "minimum_counts": {
@@ -22,6 +23,7 @@
   "summarization": 12,
   "routing": 20,
   "security": 15,
+  "personalized": 10,
   "learning": 15
  },
  "workspaces": "workspaces.json"

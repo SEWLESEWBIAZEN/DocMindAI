@@ -1,17 +1,11 @@
-"""Conversational memory (ADR 0042).
+"""Conversational memory (ADR 0043): memories, suggestions, revisions, feedback.
 
-Additive only; no existing row changes:
+The same five tables as control-plane revision 0027 adds to the shared database.
+Additive only. Apply with ``documind-manage dataplanes migrate``.
 
-* new data-plane tables (shared database copy): memories, memory_suggestions,
-  memory_revisions, learning_feedback, regression_cases. Dedicated and external
-  data planes get the same tables from data-plane revision dp0008;
-* two permissions: ``knowledge.approve`` and ``learning.review`` (owner, admin).
-
-Downgrade removes all of the above.
-
-Revision ID: 0027
-Revises: 0026
-Create Date: 2026-12-04 17:41:43.638694+00:00
+Revision ID: dp0009
+Revises: dp0008
+Create Date: 2026-12-04 17:42:20.067522+00:00
 """
 
 from collections.abc import Sequence
@@ -20,23 +14,10 @@ import sqlalchemy as sa
 from alembic import op
 from sqlalchemy.dialects import postgresql
 
-revision: str = "0027"
-down_revision: str | None = "0026"
+revision: str = "dp0009"
+down_revision: str | None = "dp0008"
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
-
-_OWNER, _ADMIN = 1, 2
-LEARNING_PERMISSIONS = [
-    (
-        24,
-        "knowledge.approve",
-        "Approve, edit and remove what the assistant remembers for the whole workspace",
-    ),
-    (25, "learning.review", "Review answer corrections and the checks proposed from them"),
-]
-LEARNING_GRANTS = {_OWNER: [24, 25], _ADMIN: [24, 25]}
-_permissions = sa.table("permissions", sa.column("id"), sa.column("key"), sa.column("description"))
-_role_permissions = sa.table("role_permissions", sa.column("role_id"), sa.column("permission_id"))
 
 
 def upgrade() -> None:
@@ -97,12 +78,6 @@ def upgrade() -> None:
             name=op.f("ck_learning_feedback_status_valid"),
         ),
         sa.ForeignKeyConstraint(
-            ["reviewed_by_user_id"],
-            ["users.id"],
-            name=op.f("fk_learning_feedback_reviewed_by_user_id_users"),
-            ondelete="SET NULL",
-        ),
-        sa.ForeignKeyConstraint(
             ["source_conversation_id", "workspace_id"],
             ["conversations.id", "conversations.workspace_id"],
             name="fk_learning_feedback_conversation_workspace",
@@ -115,15 +90,9 @@ def upgrade() -> None:
             ondelete="SET NULL (source_message_id)",
         ),
         sa.ForeignKeyConstraint(
-            ["user_id"],
-            ["users.id"],
-            name=op.f("fk_learning_feedback_user_id_users"),
-            ondelete="SET NULL",
-        ),
-        sa.ForeignKeyConstraint(
             ["workspace_id"],
-            ["workspaces.id"],
-            name=op.f("fk_learning_feedback_workspace_id_workspaces"),
+            ["tenant_workspaces.workspace_id"],
+            name=op.f("fk_learning_feedback_workspace_id_tenant_workspaces"),
             ondelete="CASCADE",
         ),
         sa.PrimaryKeyConstraint("id", name=op.f("pk_learning_feedback")),
@@ -195,24 +164,6 @@ def upgrade() -> None:
         ),
         sa.CheckConstraint("version >= 1", name=op.f("ck_memories_version_positive")),
         sa.ForeignKeyConstraint(
-            ["approved_by_user_id"],
-            ["users.id"],
-            name=op.f("fk_memories_approved_by_user_id_users"),
-            ondelete="SET NULL",
-        ),
-        sa.ForeignKeyConstraint(
-            ["created_by_user_id"],
-            ["users.id"],
-            name=op.f("fk_memories_created_by_user_id_users"),
-            ondelete="SET NULL",
-        ),
-        sa.ForeignKeyConstraint(
-            ["owner_user_id"],
-            ["users.id"],
-            name=op.f("fk_memories_owner_user_id_users"),
-            ondelete="CASCADE",
-        ),
-        sa.ForeignKeyConstraint(
             ["source_conversation_id", "workspace_id"],
             ["conversations.id", "conversations.workspace_id"],
             name="fk_memories_conversation_workspace",
@@ -226,8 +177,8 @@ def upgrade() -> None:
         ),
         sa.ForeignKeyConstraint(
             ["workspace_id"],
-            ["workspaces.id"],
-            name=op.f("fk_memories_workspace_id_workspaces"),
+            ["tenant_workspaces.workspace_id"],
+            name=op.f("fk_memories_workspace_id_tenant_workspaces"),
             ondelete="CASCADE",
         ),
         sa.PrimaryKeyConstraint("id", name=op.f("pk_memories")),
@@ -281,12 +232,6 @@ def upgrade() -> None:
         sa.CheckConstraint(
             "revision_type IN ('created', 'updated_from_conversation', 'expired')",
             name=op.f("ck_memory_revisions_revision_type_valid"),
-        ),
-        sa.ForeignKeyConstraint(
-            ["changed_by_user_id"],
-            ["users.id"],
-            name=op.f("fk_memory_revisions_changed_by_user_id_users"),
-            ondelete="SET NULL",
         ),
         sa.ForeignKeyConstraint(
             ["memory_id", "workspace_id"],
@@ -354,12 +299,6 @@ def upgrade() -> None:
             name=op.f("ck_memory_suggestions_confidence_range"),
         ),
         sa.ForeignKeyConstraint(
-            ["decided_by_user_id"],
-            ["users.id"],
-            name=op.f("fk_memory_suggestions_decided_by_user_id_users"),
-            ondelete="SET NULL",
-        ),
-        sa.ForeignKeyConstraint(
             ["source_conversation_id", "workspace_id"],
             ["conversations.id", "conversations.workspace_id"],
             name="fk_memory_suggestions_conversation_workspace",
@@ -378,15 +317,9 @@ def upgrade() -> None:
             ondelete="SET NULL (updates_memory_id)",
         ),
         sa.ForeignKeyConstraint(
-            ["user_id"],
-            ["users.id"],
-            name=op.f("fk_memory_suggestions_user_id_users"),
-            ondelete="CASCADE",
-        ),
-        sa.ForeignKeyConstraint(
             ["workspace_id"],
-            ["workspaces.id"],
-            name=op.f("fk_memory_suggestions_workspace_id_workspaces"),
+            ["tenant_workspaces.workspace_id"],
+            name=op.f("fk_memory_suggestions_workspace_id_tenant_workspaces"),
             ondelete="CASCADE",
         ),
         sa.PrimaryKeyConstraint("id", name=op.f("pk_memory_suggestions")),
@@ -470,18 +403,6 @@ def upgrade() -> None:
             name=op.f("ck_regression_cases_status_valid"),
         ),
         sa.ForeignKeyConstraint(
-            ["approved_by_user_id"],
-            ["users.id"],
-            name=op.f("fk_regression_cases_approved_by_user_id_users"),
-            ondelete="SET NULL",
-        ),
-        sa.ForeignKeyConstraint(
-            ["created_by_user_id"],
-            ["users.id"],
-            name=op.f("fk_regression_cases_created_by_user_id_users"),
-            ondelete="SET NULL",
-        ),
-        sa.ForeignKeyConstraint(
             ["feedback_id", "workspace_id"],
             ["learning_feedback.id", "learning_feedback.workspace_id"],
             name="fk_regression_cases_feedback_workspace",
@@ -489,8 +410,8 @@ def upgrade() -> None:
         ),
         sa.ForeignKeyConstraint(
             ["workspace_id"],
-            ["workspaces.id"],
-            name=op.f("fk_regression_cases_workspace_id_workspaces"),
+            ["tenant_workspaces.workspace_id"],
+            name=op.f("fk_regression_cases_workspace_id_tenant_workspaces"),
             ondelete="CASCADE",
         ),
         sa.PrimaryKeyConstraint("id", name=op.f("pk_regression_cases")),
@@ -505,19 +426,9 @@ def upgrade() -> None:
         unique=False,
     )
     # ### end Alembic commands ###
-    op.bulk_insert(
-        _permissions, [{"id": i, "key": k, "description": d} for i, k, d in LEARNING_PERMISSIONS]
-    )
-    op.bulk_insert(
-        _role_permissions,
-        [{"role_id": r, "permission_id": p} for r, ps in LEARNING_GRANTS.items() for p in ps],
-    )
 
 
 def downgrade() -> None:
-    ids = [i for i, _, _ in LEARNING_PERMISSIONS]
-    op.execute(sa.delete(_role_permissions).where(_role_permissions.c.permission_id.in_(ids)))
-    op.execute(sa.delete(_permissions).where(_permissions.c.id.in_(ids)))
     # ### commands auto generated by Alembic - please adjust! ###
     op.drop_index("ix_regression_cases_workspace_id_status", table_name="regression_cases")
     op.drop_index("ix_regression_cases_feedback_id", table_name="regression_cases")

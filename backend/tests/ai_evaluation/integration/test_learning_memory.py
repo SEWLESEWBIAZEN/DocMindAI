@@ -1,4 +1,4 @@
-"""Conversational memory and feedback (ADR 0042), against the real API.
+"""Conversational memory and feedback (ADR 0043), against the real API.
 
 Every scenario drives real members and roles; nothing about authorization is
 mocked. Privacy and safety checks are security checks: a failure in a critical

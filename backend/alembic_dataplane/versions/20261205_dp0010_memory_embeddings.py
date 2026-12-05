@@ -1,9 +1,9 @@
-"""Memory embeddings (ADR 0042): recall memories by meaning.
+"""Memory embeddings (ADR 0043): recall memories by meaning.
 
 The same columns as control-plane revision 0028 adds to the shared database.
 
-Revision ID: dp0009
-Revises: dp0008
+Revision ID: dp0010
+Revises: dp0009
 Create Date: 2026-12-04
 """
 
@@ -13,8 +13,8 @@ import sqlalchemy as sa
 from alembic import op
 from pgvector.sqlalchemy import Vector
 
-revision: str = "dp0009"
-down_revision: str | None = "dp0008"
+revision: str = "dp0010"
+down_revision: str | None = "dp0009"
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 

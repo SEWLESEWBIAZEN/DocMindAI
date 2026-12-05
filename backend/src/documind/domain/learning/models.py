@@ -1,4 +1,4 @@
-"""Conversational memory: vocabulary, invariants and lifecycles (ADR 0042).
+"""Conversational memory: vocabulary, invariants and lifecycles (ADR 0043).
 
 Three kinds of things are learned from conversations, each with its own rules:
 

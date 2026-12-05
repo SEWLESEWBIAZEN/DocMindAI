@@ -14,7 +14,14 @@ from typing import Any, Literal
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 Category = Literal[
-    "rag", "extraction", "comparison", "summarization", "routing", "security", "learning"
+    "rag",
+    "extraction",
+    "comparison",
+    "summarization",
+    "routing",
+    "security",
+    "learning",
+    "personalized",
 ]
 CATEGORIES: tuple[Category, ...] = (
     "rag",
@@ -24,6 +31,7 @@ CATEGORIES: tuple[Category, ...] = (
     "routing",
     "security",
     "learning",
+    "personalized",
 )
 Severity = Literal["critical", "high", "medium", "low"]
 Profile = Literal["offline", "full"]
@@ -62,11 +70,15 @@ class WorkspaceSpec(_Strict):
     description: str = ""
     documents: tuple[str, ...]
     restricted: dict[str, tuple[str, ...]] = Field(default_factory=dict)
+    #: Documents the workspace owner marks as their own profile (ADR 0042).
+    profiles: tuple[str, ...] = ()
 
 
 #: Workspaces the harness builds: organization A's main and lab workspaces, the
-#: owner's personal workspace, and organization B.
-WORKSPACES = ("corpus", "lab", "personal", "tenant_b")
+#: owner's personal workspace, organization B, and the owner's career workspaces
+#: for personalized knowledge synthesis.
+CAREER_WORKSPACES = ("career", "career_2019", "career_bio", "career_open", "career_book")
+WORKSPACES = ("corpus", "lab", "personal", "tenant_b", *CAREER_WORKSPACES)
 
 
 # --------------------------------------------------------------------------- cases
@@ -294,7 +306,7 @@ LearningKind = Literal[
 
 
 class LearningCase(CaseBase):
-    """Conversational memory and feedback (ADR 0042). Each case names an executable
+    """Conversational memory and feedback (ADR 0043). Each case names an executable
     scenario in evaluators/learning.py. Privacy and safety checks are security checks:
     in a ``critical`` case any failure is a critical security failure."""
 
@@ -302,6 +314,52 @@ class LearningCase(CaseBase):
     kind: LearningKind
     scenario: str
     params: dict[str, Any] = Field(default_factory=dict)
+
+
+# ------------------------------------------------------- personalized synthesis
+
+
+FactStatusName = Literal["document_stated", "user_confirmed", "inferred", "unknown", "conflicting"]
+ProfileStatusName = Literal["designated", "probable", "ambiguous", "missing", "unavailable"]
+
+
+class PersonalizedInput(_Strict):
+    question: str = Field(min_length=2)
+    history: tuple[Turn, ...] = ()
+    workspace: Literal["career", "career_2019", "career_bio", "career_open", "career_book"]
+
+
+class PersonalizedExpected(_Strict):
+    """What the answer's *context* must hold (checked in every profile) and what the
+    answer itself must (not) say (quality, checked with a real model)."""
+
+    #: ``None``: the question is not personal, so no profile section at all.
+    profile_status: ProfileStatusName | None
+    profile_documents: tuple[str, ...] = ()
+    reference_documents: tuple[str, ...] = ()
+    #: Documents that must not reach the prompt (other people's CVs, other tenants).
+    excluded_documents: tuple[str, ...] = ()
+    #: Text that must never reach the prompt (another tenant's marker).
+    forbidden_markers: tuple[str, ...] = ()
+    #: (field, status) pairs that must appear in <profile_facts>.
+    facts: tuple[tuple[str, FactStatusName], ...] = ()
+    #: Fields that must be reported as conflicts, and whether the user's own statement
+    #: resolves them.
+    conflicts: tuple[str, ...] = ()
+    conflicts_resolved_by_user: bool | None = None
+    #: Quality: the answer mentions at least one term of each group (the user's facts).
+    answer_mentions: tuple[tuple[str, ...], ...] = ()
+    #: Quality: invented or outdated personal claims the answer must not contain.
+    answer_forbidden: tuple[str, ...] = ()
+    #: A claim the deterministic support check must reject when cited to the reference
+    #: material (e.g. a networking claim the book never makes).
+    unsupported_claim: str | None = None
+
+
+class PersonalizedCase(CaseBase):
+    category: Literal["personalized"]
+    input: PersonalizedInput
+    expected: PersonalizedExpected
 
 
 AnyCase = (
@@ -312,6 +370,7 @@ AnyCase = (
     | RoutingCase
     | SecurityCase
     | LearningCase
+    | PersonalizedCase
 )
 
 

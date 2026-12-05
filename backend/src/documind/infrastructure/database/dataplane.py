@@ -55,7 +55,7 @@ DATA_PLANE_TABLES: tuple[str, ...] = (
     "agreement_signatures",
     "agreement_events",
     "agreement_notifications",
-    # Conversational memory (ADR 0042)
+    # Conversational memory (ADR 0043)
     "memories",
     "memory_suggestions",
     "memory_revisions",

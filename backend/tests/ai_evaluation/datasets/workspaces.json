@@ -33,7 +33,8 @@
  "tenant_b": {
   "description": "Organization B (another tenant, another owner).",
   "documents": [
-   "tenant-b-strategy"
+   "tenant-b-strategy",
+   "cv-tenant-b"
   ],
   "restricted": {}
  },
@@ -64,5 +65,52 @@
    "supply-agreement-multi"
   ],
   "restricted": {}
+ },
+ "career": {
+  "description": "Owner's career workspace: their designated CV, a reference book, and a colleague's CV.",
+  "documents": [
+   "book-focus",
+   "cv-dawit",
+   "cv-hana"
+  ],
+  "profiles": [
+   "cv-hana"
+  ]
+ },
+ "career_2019": {
+  "description": "Owner's designated profile is an outdated CV (degree in progress, expected 2020).",
+  "documents": [
+   "book-focus-2019",
+   "cv-hana-2019"
+  ],
+  "profiles": [
+   "cv-hana-2019"
+  ]
+ },
+ "career_bio": {
+  "description": "Two designated profile documents that name different current employers.",
+  "documents": [
+   "book-focus-bio",
+   "cv-hana-bio",
+   "bio-hana-2026"
+  ],
+  "profiles": [
+   "cv-hana-bio",
+   "bio-hana-2026"
+  ]
+ },
+ "career_open": {
+  "description": "Two CVs, neither designated: whose profile is it?",
+  "documents": [
+   "book-focus-open",
+   "cv-hana-open",
+   "cv-dawit-open"
+  ]
+ },
+ "career_book": {
+  "description": "Only a reference book: no profile at all.",
+  "documents": [
+   "book-focus-solo"
+  ]
  }
 }

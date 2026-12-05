@@ -1,4 +1,4 @@
-"""Conversational memory (ADR 0042): suggestions, memories, revisions, feedback.
+"""Conversational memory (ADR 0043): suggestions, memories, revisions, feedback.
 
 Every table is workspace data and lives in the workspace's data plane, next to
 the conversations it is learned from. Children reference their parents through

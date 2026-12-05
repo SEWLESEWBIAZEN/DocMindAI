@@ -1,4 +1,4 @@
-"""Corrections of answers as engineering evidence (ADR 0042, phase 3).
+"""Corrections of answers as engineering evidence (ADR 0043, phase 3).
 
 User correction -> feedback record -> failure classification -> regression
 proposal -> reviewer approval -> run against the current pipeline -> result.

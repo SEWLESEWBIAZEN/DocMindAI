@@ -1,4 +1,4 @@
-"""Queries for conversational memory (ADR 0042). Every query is workspace-scoped."""
+"""Queries for conversational memory (ADR 0043). Every query is workspace-scoped."""
 
 from __future__ import annotations
 

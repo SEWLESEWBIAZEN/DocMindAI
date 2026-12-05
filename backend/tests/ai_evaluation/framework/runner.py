@@ -36,6 +36,7 @@ SUITES = {
     "routing": ["integration/test_tool_routing.py"],
     "security": ["integration/test_security_isolation.py"],
     "learning": ["integration/test_learning_memory.py"],
+    "personalized": ["integration/test_personalized_synthesis.py"],
     "sensitivity": ["integration/test_evaluator_sensitivity.py"],
 }
 

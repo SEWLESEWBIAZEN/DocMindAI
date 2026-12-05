@@ -1,4 +1,4 @@
-"""Executable conversational-memory scenarios (ADR 0042).
+"""Executable conversational-memory scenarios (ADR 0043).
 
 Everything goes through the product's HTTP API with real members and roles;
 the model is the benchmark's recording model, so a scenario can see exactly

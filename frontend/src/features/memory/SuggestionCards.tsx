@@ -22,7 +22,7 @@ export const THANKS_FOR_CORRECTING =
   "Thanks for correcting me. I'll use this feedback to improve how I handle similar requests."
 
 /**
- * What the assistant offers to remember from this conversation (ADR 0042), shown
+ * What the assistant offers to remember from this conversation (ADR 0043), shown
  * under the latest answer. Nothing is kept unless the member chooses to; every
  * confirmation appears only after the server has saved it.
  */

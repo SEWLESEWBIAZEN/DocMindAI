@@ -37,7 +37,7 @@ class Permission(StrEnum):
     AGREEMENTS_AUDIT_OWN = "agreements.audit_own"
     AGREEMENTS_AUDIT_ANY = "agreements.audit_any"
     SIGNING_TEMPLATES_MANAGE = "signing_templates.manage"
-    # Conversational memory (ADR 0042)
+    # Conversational memory (ADR 0043)
     KNOWLEDGE_APPROVE = "knowledge.approve"
     LEARNING_REVIEW = "learning.review"
 

@@ -59,6 +59,26 @@ class SearchScope:
     collection_ids: frozenset[uuid.UUID] | None = None
     #: Filter to what this user may see (ADR 0036); ``None``: no filter.
     viewer: uuid.UUID | None = None
+    #: Documents never returned from this scope (ADR 0042: e.g. other people's CVs
+    #: when gathering supporting knowledge). Narrows only; never widens.
+    exclude_document_ids: frozenset[uuid.UUID] = frozenset()
+
+    def only(self, document_ids: frozenset[uuid.UUID]) -> SearchScope:
+        """This scope narrowed to ``document_ids``, which must come from a query over this
+        same scope (as ``profile_candidates`` does), so nothing outside it is added.
+        Workspace, visibility and exclusions still apply in SQL."""
+        return SearchScope(
+            self.workspace_id, document_ids, None, self.viewer, self.exclude_document_ids
+        )
+
+    def without(self, document_ids: frozenset[uuid.UUID]) -> SearchScope:
+        return SearchScope(
+            self.workspace_id,
+            self.document_ids,
+            self.collection_ids,
+            self.viewer,
+            self.exclude_document_ids | document_ids,
+        )
 
     @property
     def restricted(self) -> bool:
@@ -67,6 +87,19 @@ class SearchScope:
     @property
     def empty(self) -> bool:
         return self.restricted and not (self.document_ids or self.collection_ids)
+
+
+@dataclass(frozen=True, slots=True)
+class KnowledgeDocument:
+    """A searchable document's knowledge metadata (ADR 0042). No content."""
+
+    id: uuid.UUID
+    title: str
+    knowledge_role: str | None
+    role_source: str | None
+    role_confidence: float | None
+    profile_user_id: uuid.UUID | None
+    uploaded_by_user_id: uuid.UUID | None
 
 
 @dataclass(frozen=True, slots=True)
@@ -86,6 +119,8 @@ def _visible(scope: SearchScope) -> list[ColumnElement[bool]]:
         DocumentChunk.document_version_id == Document.current_version_id,
         document_visible(Document.id, scope.viewer),
     ]
+    if scope.exclude_document_ids:
+        conditions.append(DocumentChunk.document_id.not_in(scope.exclude_document_ids))
     if scope.restricted:
         selected: list[ColumnElement[bool]] = []
         if scope.document_ids:
@@ -142,6 +177,8 @@ def _documents_in(scope: SearchScope) -> list[ColumnElement[bool]]:
         Document.archived_at.is_(None),
         document_visible(Document.id, scope.viewer),
     ]
+    if scope.exclude_document_ids:
+        conditions.append(Document.id.not_in(scope.exclude_document_ids))
     if scope.restricted:
         selected: list[ColumnElement[bool]] = []
         if scope.document_ids:
@@ -337,6 +374,49 @@ class RetrievalRepository:
             for row in rows
         ]
         return docs, total
+
+    async def knowledge_documents(
+        self, scope: SearchScope, *, limit: int = 500
+    ) -> list[KnowledgeDocument]:
+        """Searchable documents in ``scope`` with their knowledge role and profile owner.
+
+        Same workspace, visibility and selection filter as retrieval: a document the
+        asker can't read is never returned, so it can never be treated as their
+        profile or as supporting material.
+        """
+        if scope.empty:
+            return []
+        stmt = (
+            select(
+                Document.id,
+                Document.title,
+                Document.knowledge_role,
+                Document.knowledge_role_source,
+                Document.knowledge_role_confidence,
+                Document.profile_user_id,
+                Document.uploaded_by_user_id,
+            )
+            .where(*_documents_in(scope), Document.status == "ready")
+            .order_by(Document.created_at.desc(), Document.id)
+            .limit(limit)
+        )
+        rows = (await self._s.execute(stmt)).all()
+        return [KnowledgeDocument(*row) for row in rows]
+
+    async def first_chunk_text(
+        self, workspace_id: uuid.UUID, document_id: uuid.UUID, *, viewer: uuid.UUID | None
+    ) -> str:
+        """Opening text of a document (its header: name, title), or ``""``.
+
+        Headings are included: a Markdown or Word document's top heading (often the
+        person's name on a CV) is kept in the heading path, not in the chunk text.
+        """
+        chunks = await self.document_chunks(
+            workspace_id, document_id, page_start=None, page_end=None, limit=1, viewer=viewer
+        )
+        if not chunks:
+            return ""
+        return "\n".join([*chunks[0].heading_path, chunks[0].text])
 
     async def recent_documents(
         self, scope: SearchScope, *, asker: uuid.UUID | None, limit: int

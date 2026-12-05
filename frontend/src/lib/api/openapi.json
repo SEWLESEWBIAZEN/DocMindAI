@@ -3316,6 +3316,50 @@
             "title": "Is Sample",
             "type": "boolean"
           },
+          "knowledge_role": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/KnowledgeRole"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "How answers use this document (a profile describes a person, reference material supplies principles, ...). Never affects who can read it."
+          },
+          "knowledge_role_confidence": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Knowledge Role Confidence"
+          },
+          "knowledge_role_needs_review": {
+            "default": false,
+            "description": "Automatic role with low confidence; worth checking.",
+            "title": "Knowledge Role Needs Review",
+            "type": "boolean"
+          },
+          "knowledge_role_source": {
+            "anyOf": [
+              {
+                "enum": [
+                  "auto",
+                  "user"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "`auto`: classified at processing; `user`: set by a person.",
+            "title": "Knowledge Role Source"
+          },
           "media_type": {
             "title": "Media Type",
             "type": "string"
@@ -3363,6 +3407,22 @@
               }
             ],
             "title": "Processing Error"
+          },
+          "profile_owner": {
+            "anyOf": [
+              {
+                "enum": [
+                  "me",
+                  "other"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "`me`: you marked this as your own profile; `other`: another member did; null: nobody.",
+            "title": "Profile Owner"
           },
           "size_bytes": {
             "title": "Size Bytes",
@@ -4569,6 +4629,41 @@
           "key_only"
         ],
         "title": "KeyOnlyResponse",
+        "type": "object"
+      },
+      "KnowledgeRole": {
+        "enum": [
+          "user_profile",
+          "reference_material",
+          "organization_knowledge",
+          "business_document",
+          "legal_document",
+          "technical_document",
+          "policy_document",
+          "other"
+        ],
+        "title": "KnowledgeRole",
+        "type": "string"
+      },
+      "KnowledgeRoleRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "role": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/KnowledgeRole"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The role to set, or null to return to automatic classification."
+          }
+        },
+        "required": [
+          "role"
+        ],
+        "title": "KnowledgeRoleRequest",
         "type": "object"
       },
       "LinkCodeResponse": {
@@ -17993,6 +18088,74 @@
         ]
       }
     },
+    "/api/v1/workspaces/{workspace_id}/documents/{document_id}/knowledge-role": {
+      "put": {
+        "operationId": "set_knowledge_role_api_v1_workspaces__workspace_id__documents__document_id__knowledge_role_put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "document_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Document Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "workspace_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Workspace Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/KnowledgeRoleRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DocumentResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Set how answers use a document (or null for automatic). Not access control.",
+        "tags": [
+          "documents"
+        ]
+      }
+    },
     "/api/v1/workspaces/{workspace_id}/documents/{document_id}/pages": {
       "get": {
         "operationId": "document_pages_api_v1_workspaces__workspace_id__documents__document_id__pages_get",
@@ -18131,6 +18294,121 @@
         "tags": [
           "documents",
           "processing"
+        ]
+      }
+    },
+    "/api/v1/workspaces/{workspace_id}/documents/{document_id}/profile": {
+      "delete": {
+        "operationId": "clear_profile_api_v1_workspaces__workspace_id__documents__document_id__profile_delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "document_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Document Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "workspace_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Workspace Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DocumentResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Unmark a profile (your own; admins: anyone's)",
+        "tags": [
+          "documents"
+        ]
+      },
+      "put": {
+        "description": "Only for documents you uploaded or may edit. 409 `profile_designated_by_other` if another member marked it. Grants no access to anyone.",
+        "operationId": "designate_profile_api_v1_workspaces__workspace_id__documents__document_id__profile_put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "document_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Document Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "workspace_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Workspace Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DocumentResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Mark a document (your CV or bio) as your own profile for personalized answers",
+        "tags": [
+          "documents"
         ]
       }
     },

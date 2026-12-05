@@ -157,6 +157,18 @@ class Settings(BaseSettings):
     retrieval_hybrid: bool = True
     retrieval_ef_search: int = Field(default=100, ge=10, le=1000)
     rag_context_max_tokens: int = Field(default=6000, ge=500, le=100_000)
+    # ADR 0042: source-aware answers. Passages retrieved per knowledge category for
+    # questions that need the asker's profile and supporting material, so one kind
+    # of source can't take every slot. Context shares split the token budget
+    # (unused share flows to the next section; "other" gets the rest).
+    retrieval_profile_top_k: int = Field(default=4, ge=0, le=20)
+    retrieval_reference_top_k: int = Field(default=6, ge=0, le=30)
+    rag_profile_context_share: float = Field(default=0.35, ge=0, le=1)
+    rag_reference_context_share: float = Field(default=0.45, ge=0, le=1)
+    # Structured RAG traces are always logged without document text. This adds short
+    # source excerpts and query signals, for developers with synthetic data only
+    # (refused in production).
+    rag_trace_debug: bool = False
     # Public web search when workspace documents lack an answer (workspace toggle
     # still defaults off). "duckduckgo" needs no API key; "none" disables it.
     web_search_provider: Literal["duckduckgo", "none"] = "duckduckgo"
@@ -209,7 +221,7 @@ class Settings(BaseSettings):
     # How often a running stream checks for a cancel request.
     chat_cancel_poll_seconds: float = Field(default=0.5, gt=0, le=10)
 
-    # --- Conversational memory (ADR 0042) -----------------------------------
+    # --- Conversational memory (ADR 0043) -----------------------------------
     # Notice statements worth remembering and corrections of answers, and use what
     # members chose to remember when answering. Off: nothing is noticed or used.
     learning_enabled: bool = True
@@ -540,6 +552,10 @@ class Settings(BaseSettings):
     def _validate_production(self) -> Settings:
         if self.environment is not Environment.PRODUCTION:
             return self
+        if self.rag_trace_debug:
+            raise ValueError(
+                "RAG_TRACE_DEBUG logs document excerpts and must not be enabled in production"
+            )
         secrets = {
             "DATABASE_URL": self.database_url,
             "REDIS_URL": self.redis_url,

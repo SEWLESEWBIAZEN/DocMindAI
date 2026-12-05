@@ -1,7 +1,7 @@
 import { apiClient } from '../../lib/api/client'
 import type { Schemas } from '../../lib/api/types'
 
-/** What the assistant remembers (ADR 0042). Memories are never edited: they are kept
+/** What the assistant remembers (ADR 0043). Memories are never edited: they are kept
  * as offered, updated only from a newer confirmed statement, and can be forgotten. */
 export type Suggestion = Schemas['SuggestionResponse']
 export type Memory = Schemas['MemoryResponse']

@@ -1,4 +1,4 @@
-"""Request and response bodies for conversational memory (ADR 0042)."""
+"""Request and response bodies for conversational memory (ADR 0043)."""
 
 from __future__ import annotations
 

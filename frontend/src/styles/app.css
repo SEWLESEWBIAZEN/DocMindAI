@@ -5343,7 +5343,7 @@ button.field-box--portal {
   }
 }
 
-/* Conversational memory (ADR 0042): offers under the latest answer. */
+/* Conversational memory (ADR 0043): offers under the latest answer. */
 .memory-offers {
   display: grid;
   gap: 10px;

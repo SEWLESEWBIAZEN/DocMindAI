@@ -151,7 +151,7 @@ class ConversationService:
         self._runner = runner
         self._cancellation = cancellation
         self._stale = timedelta(seconds=stale_after_seconds)
-        # Conversational memory (ADR 0042); all optional, off when not configured.
+        # Conversational memory (ADR 0043); all optional, off when not configured.
         self._capture = capture
         self._recall = recall
         self._memories = memories

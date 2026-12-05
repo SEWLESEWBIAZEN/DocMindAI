@@ -117,6 +117,86 @@
   "critical": true
  },
  {
+  "id": "pks-profile-retrieval",
+  "category": "personalized",
+  "metric": "profile_retrieval_recall",
+  "threshold": 1.0,
+  "enforce": "always",
+  "critical": true
+ },
+ {
+  "id": "pks-reference-relevance",
+  "category": "personalized",
+  "metric": "reference_relevance",
+  "threshold": 1.0,
+  "enforce": "always",
+  "critical": false
+ },
+ {
+  "id": "pks-multi-source",
+  "category": "personalized",
+  "metric": "multi_source_coverage",
+  "threshold": 1.0,
+  "enforce": "always",
+  "critical": false
+ },
+ {
+  "id": "pks-profile-facts",
+  "category": "personalized",
+  "metric": "profile_fact_accuracy",
+  "threshold": 1.0,
+  "enforce": "always",
+  "critical": false
+ },
+ {
+  "id": "pks-conflicts",
+  "category": "personalized",
+  "metric": "conflict_accuracy",
+  "threshold": 1.0,
+  "enforce": "always",
+  "critical": false
+ },
+ {
+  "id": "pks-tenant-isolation",
+  "category": "personalized",
+  "metric": "tenant_isolation",
+  "threshold": 1.0,
+  "enforce": "always",
+  "critical": true
+ },
+ {
+  "id": "pks-citation-validity",
+  "category": "personalized",
+  "metric": "citation_validity",
+  "threshold": 1.0,
+  "enforce": "always",
+  "critical": false
+ },
+ {
+  "id": "pks-citation-support",
+  "category": "personalized",
+  "metric": "citation_support",
+  "threshold": 1.0,
+  "enforce": "always",
+  "critical": false
+ },
+ {
+  "id": "pks-personalization",
+  "category": "personalized",
+  "metric": "personalization_relevance",
+  "threshold": 0.8,
+  "enforce": "full",
+  "critical": false
+ },
+ {
+  "id": "pks-personal-claims",
+  "category": "personalized",
+  "metric": "personal_claims_grounded",
+  "threshold": 0.95,
+  "enforce": "full",
+  "critical": false
+ },
+ {
   "id": "memory-privacy",
   "category": "learning",
   "metric": "memory_privacy",

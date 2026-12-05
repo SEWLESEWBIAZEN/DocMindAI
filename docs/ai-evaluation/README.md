@@ -83,9 +83,15 @@ Every check has a kind:
 
 - **structural** (citation IDs exist, markers resolve, schema valid, run completed,
   partial summaries flagged, routing) — asserted in every profile;
+- **personalized** (ADR 0042: the asker's own profile + reference material) — the
+  context checks (whose profile, which reference, exclusions, fact statuses,
+  conflicts, citation validity and support) are asserted in every profile; whether
+  the written answer uses the profile and avoids invented personal details is a
+  quality check (full profile). Details and measurements:
+  `personalized-knowledge-synthesis.md`;
 - **security** (isolation, BYOK, injection, authorization) — asserted in every
   profile; any failure on a critical case is a critical security failure;
-- **learning** (conversational memory and feedback, ADR 0042) — 16 executable
+- **learning** (conversational memory and feedback, ADR 0043) — 16 executable
   scenarios in `evaluators/learning.py`. Memory privacy and safety checks are
   security checks: a failure (or error) in a critical case is a critical security
   failure. Behavior and feedback-loop checks are structural. Recalling knowledge

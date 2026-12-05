@@ -194,7 +194,7 @@ _US_PLACEHOLDER = "\x00\x01\x00"  # no word characters, so no pronoun rule can m
 
 
 def _protect(text: str) -> str:
-    """"US" (the country) is not the pronoun "us"."""
+    """ "US" (the country) is not the pronoun "us"."""
     return _US.sub(_US_PLACEHOLDER, text)
 
 

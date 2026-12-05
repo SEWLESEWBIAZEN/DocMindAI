@@ -653,7 +653,7 @@ AnswerQualityServiceDep = Annotated[AnswerQualityService, Depends(get_answer_qua
 
 
 # --------------------------------------------------------------------------- #
-# Conversational memory (ADR 0042)
+# Conversational memory (ADR 0043)
 # --------------------------------------------------------------------------- #
 
 

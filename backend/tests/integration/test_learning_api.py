@@ -1,4 +1,4 @@
-"""Conversational memory (ADR 0042) against real Postgres, Redis and MinIO.
+"""Conversational memory (ADR 0043) against real Postgres, Redis and MinIO.
 
 Nothing here mocks authorization: every request goes through the real API with
 real members and roles.

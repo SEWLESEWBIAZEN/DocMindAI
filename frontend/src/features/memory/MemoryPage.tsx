@@ -57,7 +57,7 @@ const TABS: { id: Tab; label: string }[] = [
 ]
 
 /**
- * Memory & Learning (ADR 0042): what the assistant remembers, and why. Memories are
+ * Memory & Learning (ADR 0043): what the assistant remembers, and why. Memories are
  * kept as the assistant understood them and can't be edited here; they change only
  * when you confirm a newer statement in a conversation, and you can forget them.
  */

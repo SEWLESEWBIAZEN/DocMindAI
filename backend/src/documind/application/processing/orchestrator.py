@@ -46,7 +46,9 @@ from documind.domain.processing.chunking import (
 from documind.domain.processing.errors import PermanentProcessingError, TransientProcessingError
 from documind.domain.processing.model import BlockKind, ExtractedDocument
 from documind.domain.processing.normalize import normalize_document
+from documind.domain.rag.knowledge import SAMPLE_CHARS, classify_document
 from documind.infrastructure.database.models import (
+    Document,
     DocumentChunk,
     DocumentPage,
     ProcessingJob,
@@ -371,6 +373,7 @@ class ProcessingOrchestrator:
             doc.extracted_title = document.title[:500] if document.title else None
             doc.extraction_warnings = list(document.warnings)
             doc.extracted_metadata = dict(document.metadata)
+            _classify(doc, document)
             job.stage = None
             job.error_code = None
             job.last_error = None
@@ -429,3 +432,25 @@ class ProcessingOrchestrator:
                 doc.processing_error = f"Retrying: {message}"
             await session.commit()
             return JobOutcome("retry", delay)
+
+
+def _classify(doc: Document, document: ExtractedDocument) -> None:
+    """Automatic knowledge role (ADR 0042). A role a person set is never overwritten."""
+    if doc.knowledge_role_source == "user":
+        return
+    sample: list[str] = []
+    size = 0
+    for page in document.pages:
+        for block in page.blocks:
+            sample.append(block.text)
+            size += len(block.text)
+            if size >= SAMPLE_CHARS:
+                break
+        if size >= SAMPLE_CHARS:
+            break
+    result = classify_document(
+        document.title or doc.title, "\n".join(sample), page_count=document.page_count
+    )
+    doc.knowledge_role = result.role.value
+    doc.knowledge_role_source = "auto"
+    doc.knowledge_role_confidence = result.confidence

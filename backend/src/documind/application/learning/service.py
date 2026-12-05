@@ -1,4 +1,4 @@
-"""What a member (and an approver) can do with memories (ADR 0042).
+"""What a member (and an approver) can do with memories (ADR 0043).
 
 Use cases, named as in the design: Get pending suggestions, Save (remember) a
 personal memory, Save workspace knowledge, Dismiss a suggestion, Update a memory
