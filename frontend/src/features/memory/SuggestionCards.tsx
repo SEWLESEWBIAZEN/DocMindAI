@@ -34,7 +34,9 @@ export function SuggestionCards({ conversationId }: { conversationId: string }) 
     queryKey: memoryKeys.suggestions(workspace.id, conversationId),
     queryFn: () => listSuggestions(workspace.id, conversationId),
     enabled: can('conversations.use'),
-    staleTime: 15_000,
+    // Mounted again each time an answer finishes: always ask, or an offer noticed in
+    // the message just sent stays hidden behind the list cached before it.
+    refetchOnMount: 'always',
   })
   const settled = (id: string, message: string) => {
     setDone((current) => ({ ...current, [id]: message }))

@@ -37,8 +37,12 @@ function workspace(role: Role): Workspace {
   return { id: 'ws-1', name: 'Acme', kind: 'organization', role, is_default: false } as unknown as Workspace
 }
 
-function renderAs(role: Role, ui: ReactElement, path = '/w/ws-1/chat/c-1') {
-  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+function renderAs(
+  role: Role,
+  ui: ReactElement,
+  path = '/w/ws-1/chat/c-1',
+  client = new QueryClient({ defaultOptions: { queries: { retry: false } } }),
+) {
   const ws = workspace(role)
   return render(
     <QueryClientProvider client={client}>
@@ -186,6 +190,15 @@ describe('SuggestionCards', () => {
     m.sendCorrection.mockResolvedValueOnce({} as api.Feedback)
     await userEvent.click(screen.getByRole('button', { name: 'Send correction' }))
     expect(await screen.findByText(THANKS_FOR_CORRECTING)).toBeInTheDocument()
+  })
+
+  it('asks again after each answer, even when it asked a moment ago', async () => {
+    // Opening the conversation found nothing; then a message is sent and answered quickly.
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+    client.setQueryData(api.memoryKeys.suggestions('ws-1', 'c-1'), [])
+    m.listSuggestions.mockResolvedValue([suggestion()])
+    renderAs('member', <SuggestionCards conversationId="c-1" />, undefined, client)
+    expect(await screen.findByRole('button', { name: 'Remember this' })).toBeInTheDocument()
   })
 
   it('shows nothing when there is nothing to offer', async () => {
