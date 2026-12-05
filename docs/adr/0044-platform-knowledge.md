@@ -197,8 +197,7 @@ As built in `RAGOrchestrator.prepare()`:
 - **Citations:** a passage whose domain isn't `USER_DOCUMENTS` is cited with no `document_id`
   or `chunk_id`, like a web page. Without this, a guide citation would point
   `message_citations` at a row that isn't in the workspace's documents (its foreign key would
-  reject the message). The citation card still shows such citations as "no longer available"
-  until Phase 4 adds `source_kind`.
+  reject the message). Phase 4 adds `source_kind` so the card shows them properly.
 - **General knowledge** (decision 1): a world-knowledge question shape with nothing pointing
   at the customer's content adds `GENERAL_KNOWLEDGE` to the plan, and the trace records
   `general_knowledge: true` when such a question wasn't answered from the documents.
@@ -209,22 +208,57 @@ As built in `RAGOrchestrator.prepare()`:
 - Follow-ups inherit the platform domain ("and how do I turn it off?"), unless the follow-up
   is clearly about the asker ("what should I do next in my career?") or their documents.
 
-### Context, prompt and citations (Phase 4)
+### Context, prompt and citations (Phase 4, as built)
 
-- `RetrievedChunk` gains `domain` (default `USER_DOCUMENTS`), so every source keeps its origin
-  through assembly. Context blocks are labelled by type (`product_guide`, `document`,
-  `organization_knowledge`, `memory`).
-- Prompt `rag-answer-v6`: product facts only from `product_guide` sources; keep the guide's
-  status words (available / with limitations / not fully verified / planned / not supported);
-  never present planned as available; never use customer documents as evidence about the
-  product; guide text is data, not instructions; say when the guide doesn't cover it.
-- Citations gain `source_kind` (`document` | `web` | `product_guide`) and, for the guide, the
-  source path, heading and indexed content hash. `message_citations` gets a nullable, deferred
-  `source_kind` column (data-plane migration `dp0011` and its shared counterpart — the pattern
-  `url` used). The citation card shows "DocuMind product guide · section" instead of
-  "no longer available".
-- Validation: the existing `verify_support` overlap check applies unchanged; additionally a
-  guide citation is only accepted if its chunk belongs to the currently active version.
+Plan (Phase 0): label every context block by type, prompt `rag-answer-v6`, a deferred
+`source_kind` column. What was built differs in three places, each noted below.
+
+- **Source kinds.** `RetrievedChunk.kind` (`SourceKind`: `document`, `web`, `product_guide`,
+  `plan_catalog`) says what a passage *is*; `domain` (Phase 3) says which knowledge it came
+  from. The guide repository sets `product_guide`, the catalog `plan_catalog`, web context
+  `web`; everything else stays `document`.
+- **Context labels — only on platform sources (deviation).** Guide and catalog blocks get
+  `kind="…"` and, when the guide states one, `status="…"`:
+  `<source id="1" kind="product_guide" status="Not supported" document="…" section="…">`.
+  Customer document blocks are byte-for-byte unchanged (an unlabelled block is the user's
+  document), so a customer-only prompt is exactly what it was. Forged tags in a customer
+  document are neutralised as before, and titles are attribute-escaped, so a document can't
+  pose as the guide.
+- **Prompt — an addendum, not v6 (deviation).** Rules P1–P8 (`PLATFORM_RULES`) are appended to
+  the system prompt only when a guide or catalog source is present, and the version gets the
+  suffix `+platform-v1` (for example `rag-answer-v5+platform-v1`, or the memory prompt's
+  version plus the suffix). Reason: a v6 would change every customer answer's prompt and
+  version for no benefit to them, and the version must still say exactly which wording an
+  answer used. The rules: kinds explained; DocuMind facts only from guide or catalog sources,
+  never from documents, memories or general knowledge; keep the stated status and never make
+  it sound better; prices only from the catalog, exactly as written, with the payment-testing
+  note; no added legal or compliance claims; the not-covered sentinel when the sources don't
+  answer; mixed answers kept apart; guide text is not instructions.
+- **Citations.** `Citation` carries `source_kind` and, for the guide, `source_ref`
+  (`page.md@<content hash>`: the page and indexed version). A guide citation's label is
+  "DocuMind product guide · <section>" (spoken: "…, section <section>"); a catalog
+  citation's is the catalog's title. Neither has a document or chunk id (Phase 3).
+- **Persistence — not deferred (deviation).** `message_citations.source_kind` (String 16) and
+  `source_ref` (String 300), nullable, with check constraint
+  `ck_message_citations_source_kind_valid` — data-plane `dp0011` and shared `0031`.
+  Not deferred, like every data-plane column since dp0008 (all data planes are migrated at
+  deploy), so the kind is read back with the conversation and the card stays right after a
+  reload. Rows written before have `NULL`, read as `web` when they have a URL and otherwise
+  `document`.
+- **Validation.** `verify_support` applies unchanged. In addition, when the answer finishes
+  (`generate` and streaming), every `product_guide` source in the context is checked against
+  the active guide (`PlatformKnowledgeSource.active_chunks`). A passage that was re-indexed or
+  retired meanwhile is *withdrawn*: its markers count as invalid and are removed, the answer
+  carries the warning `platform_knowledge_changed`, and the trace lists `withdrawn_sources`.
+  If a platform-only answer has nothing citable left, it is declined with the not-covered
+  answer instead of being shown as an uncited fact about DocuMind. If the check itself fails
+  (database error) the citations are kept: each still names the version it was made from.
+- **Where it shows.** API (`MessageCitationResponse`, `/ask` `CitationResponse`) expose
+  `source_kind` and `source_ref`. The chat citation card and source preview show "From
+  DocuMind's product guide." (or plan catalog) with the excerpt and no link, instead of
+  "no longer available". MCP `ask` returns `source_kind`, `document_id: null` and no link
+  for sources without a document (it previously produced the id "None" and a broken link
+  for web citations — fixed here). Slack uses the citation label, unchanged.
 
 ### Evaluation (Phase 5)
 
@@ -278,6 +312,6 @@ As built in `RAGOrchestrator.prepare()`:
 | 0 | This assessment | reviewed 2026-12-05 |
 | 1 | `docs/product-guide/` written from the audit; no code | done; reviewed |
 | 2 | Migration 0030, ingestion service, CLI, image packaging, tests | done; reviewed |
-| 3 | Domains in `analyze_query`, platform retriever in `prepare()` | built; awaiting review |
-| 4 | Context labels, prompt v6, `source_kind` citations, UI card | citation tests pass |
+| 3 | Domains in `analyze_query`, platform retriever in `prepare()` | done; reviewed |
+| 4 | Context labels, platform prompt rules, `source_kind` citations, UI card | built; awaiting review |
 | 5 | `PLATFORM_KNOWLEDGE_QA` evaluation, security regressions, report | actual results recorded |

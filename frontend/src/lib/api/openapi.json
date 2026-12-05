@@ -1718,6 +1718,30 @@
             ],
             "title": "Page Start"
           },
+          "source_kind": {
+            "default": "document",
+            "description": "What was cited: a workspace document, a public web page, DocuMind's product guide or DocuMind's plan catalog.",
+            "enum": [
+              "document",
+              "web",
+              "product_guide",
+              "plan_catalog"
+            ],
+            "title": "Source Kind",
+            "type": "string"
+          },
+          "source_ref": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "For the product guide: the page and indexed version cited.",
+            "title": "Source Ref"
+          },
           "spoken_label": {
             "description": "Screen-reader/voice label, e.g. \"MSA, page 14\".",
             "title": "Spoken Label",
@@ -5051,6 +5075,30 @@
               }
             ],
             "title": "Page Start"
+          },
+          "source_kind": {
+            "default": "document",
+            "description": "What was cited: a workspace document, a public web page, DocuMind's product guide or DocuMind's plan catalog.",
+            "enum": [
+              "document",
+              "web",
+              "product_guide",
+              "plan_catalog"
+            ],
+            "title": "Source Kind",
+            "type": "string"
+          },
+          "source_ref": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "For the product guide: the page and indexed version cited.",
+            "title": "Source Ref"
           },
           "spoken_label": {
             "title": "Spoken Label",

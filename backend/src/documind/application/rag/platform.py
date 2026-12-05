@@ -7,6 +7,7 @@ implementation is ``application.platform_knowledge.retrieval``.
 
 from __future__ import annotations
 
+import uuid
 from collections.abc import Sequence
 from dataclasses import dataclass
 from typing import Literal, Protocol
@@ -36,3 +37,7 @@ class PlatformKnowledgeSource(Protocol):
         embedding_model: str | None,
         plan_catalog: bool,
     ) -> PlatformRetrieval: ...
+
+    async def active_chunks(self, chunk_ids: Sequence[uuid.UUID]) -> frozenset[uuid.UUID]:
+        """Which of these guide passages are still part of the active guide."""
+        ...

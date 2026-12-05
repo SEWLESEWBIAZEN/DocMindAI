@@ -11,7 +11,14 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 
 from documind.domain.processing.chunking import split_sentences
-from documind.domain.rag.models import Citation, ContextSource, KnowledgeDomain
+from documind.domain.rag.models import (
+    PLATFORM_KINDS,
+    Citation,
+    ContextSource,
+    KnowledgeDomain,
+    RetrievedChunk,
+    SourceKind,
+)
 from documind.domain.rag.prompts import INSUFFICIENT_CONTEXT_SENTINEL
 
 _MARKER = re.compile(r"\[(\d+(?:\s*[,;]\s*\d+)*)\]")
@@ -43,6 +50,13 @@ def split_insufficient(text: str) -> tuple[bool, str]:
     return False, text
 
 
+def markers_in(text: str) -> frozenset[int]:
+    """Every source number cited in ``text`` ("[1]", "[2, 3]")."""
+    return frozenset(
+        int(n) for group in _MARKER.findall(text) for n in re.split(r"\s*[,;]\s*", group)
+    )
+
+
 def strip_markers(text: str) -> str:
     """Remove every [n] marker: for answers that carry no citations."""
     cleaned = _MARKER.sub("", text)
@@ -58,6 +72,19 @@ def _labels(
     if end in (None, start):
         return f"{title}, p. {start}", f"{title}, page {start}"
     return f"{title}, pp. {start}\u2013{end}", f"{title}, pages {start} to {end}"
+
+
+GUIDE_LABEL = "DocuMind product guide"
+
+
+def _platform_labels(chunk: RetrievedChunk) -> tuple[str, str]:
+    """ "DocuMind product guide · Sending an agreement"; the catalog by its own name."""
+    if chunk.kind is SourceKind.PRODUCT_GUIDE:
+        section = chunk.heading_path[-1] if chunk.heading_path else ""
+        if section:
+            return f"{GUIDE_LABEL} \u00b7 {section}", f"{GUIDE_LABEL}, section {section}"
+        return GUIDE_LABEL, GUIDE_LABEL
+    return chunk.document_title, chunk.document_title
 
 
 def _excerpt(chunk_text: str, evidence: str) -> str:
@@ -105,9 +132,12 @@ def resolve_citations(
     citations = []
     for n in order:
         chunk = by_number[n].chunk
-        label, spoken = _labels(
-            chunk.document_title, chunk.page_start, chunk.page_end, chunk.heading_path
-        )
+        if chunk.kind in PLATFORM_KINDS:
+            label, spoken = _platform_labels(chunk)
+        else:
+            label, spoken = _labels(
+                chunk.document_title, chunk.page_start, chunk.page_end, chunk.heading_path
+            )
         # Only the workspace's own documents are cited by id: web pages and DocuMind's
         # product guide have no row in the workspace's documents (ADR 0044), and a
         # citation snapshot must never point at one as if it were a customer file.
@@ -125,6 +155,8 @@ def resolve_citations(
                 label=label,
                 spoken_label=spoken,
                 url=chunk.url,
+                source_kind=(SourceKind.WEB if chunk.url else chunk.kind).value,
+                source_ref=chunk.source_ref if chunk.kind is SourceKind.PRODUCT_GUIDE else None,
             )
         )
     return ResolvedAnswer(text=text, citations=tuple(citations), invalid_markers=invalid)

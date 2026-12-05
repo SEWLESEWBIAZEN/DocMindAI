@@ -65,6 +65,7 @@ from documind.domain.rag.assembly import (
     assemble_context,
 )
 from documind.domain.rag.citations import (
+    markers_in,
     resolve_citations,
     split_insufficient,
     strip_markers,
@@ -79,6 +80,7 @@ from documind.domain.rag.models import (
     ContextSource,
     KnowledgeDomain,
     RetrievedChunk,
+    SourceKind,
     Turn,
 )
 from documind.domain.rag.prompts import (
@@ -93,6 +95,9 @@ logger = logging.getLogger(__name__)
 #: Structured per-answer trace (ADR 0042): ids, scores and decisions, never document text
 #: (unless RAG_TRACE_DEBUG, refused in production).
 trace_logger = logging.getLogger("documind.rag.trace")
+
+#: ADR 0044: a cited guide passage left the active guide while the answer was written.
+PLATFORM_CHANGED_WARNING = "platform_knowledge_changed"
 
 AnswerStatus = Literal["grounded", "insufficient_context", "web_grounded"]
 
@@ -192,6 +197,9 @@ class PreparedAnswer:
     workspace_id: uuid.UUID | None = None
     #: ADR 0044: how platform knowledge was searched, when it was.
     platform: PlatformRetrieval | None = None
+    #: Source numbers of guide passages no longer in the active guide when the answer
+    #: finished (the page was re-indexed or retired meanwhile): not citable.
+    withdrawn: frozenset[int] = frozenset()
 
 
 def _without_sentinel(text: str) -> str:
@@ -390,8 +398,28 @@ class RAGOrchestrator:
         insufficient, body = split_insufficient(raw)
         if model is None:  # nothing retrieved; the model was never called
             insufficient, body = True, ""
-        supported = verify_support(body, prep.context.sources)
-        resolved = resolve_citations(supported.text, prep.context.sources, prep.question)
+        # A marker for a withdrawn source counts as invalid and is removed.
+        citable = tuple(s for s in prep.context.sources if s.number not in prep.withdrawn)
+        supported = verify_support(body, citable)
+        resolved = resolve_citations(supported.text, citable, prep.question)
+        warnings = list(prep.retrieval.warnings)
+        declined = False
+        # ADR 0044: a guide passage cited by the model left the active guide before the
+        # answer finished. A platform-only answer with nothing citable left is declined
+        # rather than shown as a grounded fact about DocuMind.
+        cited_withdrawn = bool(prep.withdrawn) and any(
+            n in prep.withdrawn for n in markers_in(body)
+        )
+        if cited_withdrawn:
+            warnings.append(
+                SearchWarning(
+                    PLATFORM_CHANGED_WARNING,
+                    "DocuMind's product guide was updated while this answer was written; "
+                    "a passage it cited is no longer current. Ask again for the latest guide.",
+                )
+            )
+            if prep.plan is not None and prep.plan.platform_only and not resolved.citations:
+                insufficient = declined = True
         if insufficient:
             # No citations on a "not in the documents" answer, so no markers either: the
             # real model sometimes still writes [1] after the sentinel.
@@ -400,7 +428,7 @@ class RAGOrchestrator:
                 fallback = PLATFORM_NOT_COVERED_ANSWER
             elif model is None and prep.plan is not None and prep.plan.personal:
                 fallback = PROFILE_MISSING_ANSWER
-            text = strip_markers(resolved.text) or fallback
+            text = fallback if declined else (strip_markers(resolved.text) or fallback)
             citations: tuple[Citation, ...] = ()
             status: AnswerStatus = "insufficient_context"
         elif prep.used_web_search:
@@ -414,12 +442,12 @@ class RAGOrchestrator:
             status=status,
             citations=citations,
             sources=prep.context.sources,
-            warnings=tuple(prep.retrieval.warnings),
+            warnings=tuple(warnings),
             model=model,
             prompt_version=(
                 self._prompts.web_version
                 if prep.used_web_search
-                else self._prompts.version_for(prep.memory)
+                else self._prompts.version_for(prep.memory, prep.context)
             ),
             retrieval_mode=prep.retrieval.mode,
             usage=AnswerUsage(
@@ -474,6 +502,7 @@ class RAGOrchestrator:
                 for s in prep.context.sources
             ],
             "context_tokens": prep.context.token_count,
+            "withdrawn_sources": sorted(prep.withdrawn),
             "facts": [
                 {"field": f.field, "status": f.status.value, "source": f.source_number}
                 for f in (prep.assembled.facts if prep.assembled else ())
@@ -579,7 +608,23 @@ class RAGOrchestrator:
             )
         except ProcessingError as exc:
             raise _llm_unavailable(exc) from exc
+        await self._check_guide_versions(prep)
         return self._finish(prep, result.text, model=result.model, usage=result.usage)
+
+    async def _check_guide_versions(self, prep: PreparedAnswer) -> None:
+        """ADR 0044: a guide citation is accepted only if its passage is still part of
+        the active guide. Customer documents and the catalog aren't affected."""
+        if self._platform is None:
+            return
+        guide = {
+            s.number: s.chunk.chunk_id
+            for s in prep.context.sources
+            if s.chunk.kind is SourceKind.PRODUCT_GUIDE
+        }
+        if not guide:
+            return
+        active = await self._platform.active_chunks(list(guide.values()))
+        prep.withdrawn = frozenset(n for n, cid in guide.items() if cid not in active)
 
     async def stream_prepared(self, prep: PreparedAnswer) -> AsyncIterator[AnswerEvent]:
         """Stream answer text, then one ``AnswerCompleted`` with the verified result.
@@ -714,6 +759,7 @@ class RAGOrchestrator:
         text = "".join(raw)
         if usage is None:
             usage = LLMUsage(output_tokens=estimate_tokens(text))
+        await self._check_guide_versions(prep)
         final = self._finish(prep, text, model=model, usage=usage)
         if not emitted and not (hold_insufficient and final.status == "insufficient_context"):
             yield AnswerDelta(final.answer)

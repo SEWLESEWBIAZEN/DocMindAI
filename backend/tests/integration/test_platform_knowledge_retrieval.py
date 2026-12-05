@@ -250,3 +250,51 @@ async def test_the_search_session_is_read_only(
         await session.execute(text("SET TRANSACTION READ ONLY"))
         with pytest.raises(DBAPIError):
             await session.execute(text("DELETE FROM platform_knowledge_chunks"))
+
+
+# ------------------------------------------------- phase 4: citation checks
+
+
+async def test_a_cited_passage_stops_being_active_when_its_page_changes(
+    sessions: async_sessionmaker[AsyncSession], guide: Path
+) -> None:
+    """An answer checks its guide citations against the active guide when it finishes."""
+    r = retriever(sessions)
+    found = await r.retrieve(
+        ctx(), "SAML single sign-on", query_vector=None, embedding_model=None, plan_catalog=False
+    )
+    saml = next(c for c in found.chunks if "SAML" in c.text)
+    signing = (
+        await r.retrieve(
+            ctx(), "signature", query_vector=None, embedding_model=None, plan_catalog=False
+        )
+    ).chunks[0]
+    assert await r.active_chunks([saml.chunk_id, signing.chunk_id]) == {
+        saml.chunk_id,
+        signing.chunk_id,
+    }
+
+    # The security page is rewritten and the signing page retired.
+    (guide / "security.md").write_text(SECURITY.replace("isn't supported", "is planned"))
+    write_manifest(guide, "security.md")
+    assert (await ingestor(sessions, guide).ingest()).outcome == "succeeded"
+    assert await r.active_chunks([saml.chunk_id, signing.chunk_id]) == frozenset()
+    assert await r.active_chunks([]) == frozenset()
+
+
+async def test_citation_source_kinds_are_checked_by_the_database(migrated_test_db: str) -> None:
+    engine = create_async_engine(migrated_test_db)
+    try:
+        async with engine.connect() as conn:
+            check = await conn.scalar(
+                text(
+                    "SELECT pg_get_constraintdef(oid) FROM pg_constraint "
+                    "WHERE conname = 'ck_message_citations_source_kind_valid'"
+                )
+            )
+    finally:
+        await engine.dispose()
+    assert check is not None
+    assert "source_kind IS NULL" in check  # rows written before the column existed
+    for kind in ("document", "web", "product_guide", "plan_catalog"):
+        assert f"'{kind}'" in check

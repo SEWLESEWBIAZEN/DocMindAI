@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import logging
 import re
+import uuid
 from collections.abc import Sequence
 
 from sqlalchemy import text
@@ -103,6 +104,20 @@ class PlatformKnowledgeRetriever:
                 tuple(c for c in chunks if c.source_ref == PLAN_CATALOG_REF), "unavailable"
             )
         return PlatformRetrieval(tuple(chunks), mode)
+
+    async def active_chunks(self, chunk_ids: Sequence[uuid.UUID]) -> frozenset[uuid.UUID]:
+        if not chunk_ids:
+            return frozenset()
+        try:
+            async with self._sessions() as session:
+                await session.execute(text("SET TRANSACTION READ ONLY"))
+                return frozenset(
+                    await PlatformKnowledgeRepository(session).active_chunk_ids(chunk_ids)
+                )
+        except SQLAlchemyError:
+            # Can't tell: keep the citations (they carry the version they were made from).
+            logger.warning("platform knowledge version check failed", exc_info=True)
+            return frozenset(chunk_ids)
 
     async def _search(
         self,

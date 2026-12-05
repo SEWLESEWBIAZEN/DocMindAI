@@ -45,6 +45,9 @@ class CitationInfo:
     document_available: bool
     #: Public web URL when this citation came from workspace web search.
     url: str | None = None
+    #: ADR 0044: "document", "web", "product_guide" or "plan_catalog".
+    source_kind: str = "document"
+    source_ref: str | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -144,6 +147,9 @@ def citation_info(c: MessageCitation, available: bool) -> CitationInfo:
         # Web citations have no document row; treat the URL as still available.
         document_available=available or bool(url),
         url=url,
+        # Rows from before dp0011/0031 have no kind: a document (or a web page, by url).
+        source_kind=c.source_kind or ("web" if url else "document"),
+        source_ref=c.source_ref,
     )
 
 

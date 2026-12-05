@@ -10,12 +10,14 @@ from documind.application.ports import ChatMessage
 from documind.domain.learning.recall import MemoryContext, memory_blocks
 from documind.domain.processing.tokens import estimate_tokens
 from documind.domain.rag.context import neutralize
-from documind.domain.rag.models import BuiltContext, LibraryDocument, Turn
+from documind.domain.rag.models import PLATFORM_KINDS, BuiltContext, LibraryDocument, Turn
 from documind.domain.rag.prompts import (
     LIBRARY_TEMPLATE,
     MEMORY_ANSWER_INSTRUCTION,
     MEMORY_PROMPT_VERSION,
     MEMORY_RULES,
+    PLATFORM_PROMPT_SUFFIX,
+    PLATFORM_RULES,
     PROMPT_VERSION,
     SCOPE_TEMPLATE,
     SYSTEM_PROMPT,
@@ -26,6 +28,11 @@ from documind.domain.rag.prompts import (
 )
 
 _MARKERS = re.compile(r"\s*\[\d+(?:\s*[,;]\s*\d+)*\]")
+
+
+def has_platform_sources(context: BuiltContext) -> bool:
+    """DocuMind's own documentation is among the sources (ADR 0044)."""
+    return any(s.chunk.kind in PLATFORM_KINDS for s in context.sources)
 
 
 def strip_markers(text: str) -> str:
@@ -86,10 +93,13 @@ class PromptManager:
     ) -> list[ChatMessage]:
         """``memory``: saved workspace knowledge and user memories chosen for this answer.
 
-        Without it the messages are exactly the plain grounded-answer prompt.
+        Without it, and without DocuMind's own documentation among the sources, the
+        messages are exactly the plain grounded-answer prompt.
         """
         with_memory = memory is not None and not memory.empty
         system = SYSTEM_PROMPT + MEMORY_RULES if with_memory else SYSTEM_PROMPT
+        if has_platform_sources(context):
+            system += PLATFORM_RULES
         messages = [ChatMessage("system", system)]
         for turn in history:
             messages.append(ChatMessage("user", neutralize(turn.question)))
@@ -114,8 +124,11 @@ class PromptManager:
         messages.append(ChatMessage("user", user))
         return messages
 
-    def version_for(self, memory: MemoryContext | None) -> str:
-        return MEMORY_PROMPT_VERSION if memory is not None and not memory.empty else self.version
+    def version_for(self, memory: MemoryContext | None, context: BuiltContext | None = None) -> str:
+        version = MEMORY_PROMPT_VERSION if memory is not None and not memory.empty else self.version
+        if context is not None and has_platform_sources(context):
+            version += PLATFORM_PROMPT_SUFFIX
+        return version
 
     def web_answer_messages(
         self,

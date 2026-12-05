@@ -13,7 +13,7 @@ from sqlalchemy.dialects.postgresql import TSQUERY
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from documind.domain.platform_knowledge.guide import IndexedDocument
-from documind.domain.rag.models import KnowledgeDomain, RetrievedChunk
+from documind.domain.rag.models import KnowledgeDomain, RetrievedChunk, SourceKind
 from documind.infrastructure.database.models.platform_knowledge import (
     PlatformKnowledgeChunk,
     PlatformKnowledgeDocument,
@@ -164,6 +164,18 @@ class PlatformKnowledgeRepository:
             .where(PlatformKnowledgeDocument.status == "active")
         )
 
+    async def active_chunk_ids(self, chunk_ids: Sequence[uuid.UUID]) -> set[uuid.UUID]:
+        """The given passages that belong to an active page's current version (a
+        re-indexed page gets new chunk ids; a retired page has none)."""
+        if not chunk_ids:
+            return set()
+        rows = await self._s.scalars(
+            self._base()
+            .with_only_columns(PlatformKnowledgeChunk.id)
+            .where(PlatformKnowledgeChunk.id.in_(list(chunk_ids)))
+        )
+        return set(rows)
+
     async def has_embeddings(self, embedding_model: str) -> bool:
         """Whether the index holds vectors from ``embedding_model``."""
         stmt = select(
@@ -279,4 +291,5 @@ def _to_chunk(
         domain=KnowledgeDomain.PLATFORM_KNOWLEDGE,
         capability_status=chunk.capability_status,
         source_ref=f"{source_path}@{content_hash[:12]}",
+        kind=SourceKind.PRODUCT_GUIDE,
     )

@@ -14,7 +14,7 @@ from typing import Any
 from documind.application.billing.subscriptions import annual_months_charged, catalog
 from documind.core.config import Settings
 from documind.domain.billing.plans import GIB, Entitlements, Plan
-from documind.domain.rag.models import KnowledgeDomain, RetrievedChunk
+from documind.domain.rag.models import KnowledgeDomain, RetrievedChunk, SourceKind
 
 PLAN_CATALOG_TITLE = "DocuMind plan catalog"
 WORKSPACE_PLAN_TITLE = "Your workspace's plan"
@@ -142,4 +142,5 @@ def catalog_chunk(text: str, *, title: str, ref: str) -> RetrievedChunk:
         score=1.0,
         domain=KnowledgeDomain.PLATFORM_KNOWLEDGE,
         source_ref=ref,
+        kind=SourceKind.PLAN_CATALOG,
     )

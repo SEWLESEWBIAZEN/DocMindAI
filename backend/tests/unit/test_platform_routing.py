@@ -42,6 +42,7 @@ from documind.domain.rag.models import (
     ContextSource,
     KnowledgeDomain,
     RetrievedChunk,
+    SourceKind,
     Turn,
 )
 from documind.domain.rag.prompts import (
@@ -216,6 +217,7 @@ def guide_chunk(text: str, title: str = "Security and administration") -> Retrie
         domain=D.PLATFORM_KNOWLEDGE,
         capability_status="Not supported",
         source_ref="security-and-administration.md@0123456789ab",
+        kind=SourceKind.PRODUCT_GUIDE,
     )
 
 
@@ -254,10 +256,22 @@ class Retrieval:
 
 
 class Platform:
-    def __init__(self, chunks: Sequence[RetrievedChunk] = (SAML,), mode: Any = "hybrid") -> None:
+    def __init__(
+        self,
+        chunks: Sequence[RetrievedChunk] = (SAML,),
+        mode: Any = "hybrid",
+        active: frozenset[uuid.UUID] | None = None,
+    ) -> None:
         self.chunks = tuple(chunks)
         self.mode = mode
         self.calls: list[dict[str, Any]] = []
+        #: The guide passages still active when the answer finishes (default: all).
+        self.active = active
+        self.checked: list[list[uuid.UUID]] = []
+
+    async def active_chunks(self, chunk_ids: Sequence[uuid.UUID]) -> frozenset[uuid.UUID]:
+        self.checked.append(list(chunk_ids))
+        return frozenset(chunk_ids) if self.active is None else self.active
 
     async def retrieve(self, ctx: Any, query: str, **kwargs: Any) -> PlatformRetrieval:
         self.calls.append({"query": query, **kwargs})

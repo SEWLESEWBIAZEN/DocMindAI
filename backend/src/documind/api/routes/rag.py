@@ -58,6 +58,8 @@ def answer_response(result: RagAnswer) -> AnswerResponse:
                 label=c.label,
                 spoken_label=c.spoken_label,
                 url=c.url,
+                source_kind=c.source_kind,
+                source_ref=c.source_ref,
             )
             for c in result.citations
         ],

@@ -39,6 +39,8 @@ _CITATION_READ = load_only(
     MessageCitation.excerpt,
     MessageCitation.label,
     MessageCitation.spoken_label,
+    MessageCitation.source_kind,
+    MessageCitation.source_ref,
 )
 
 

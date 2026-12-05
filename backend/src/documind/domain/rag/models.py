@@ -24,6 +24,19 @@ class KnowledgeDomain(StrEnum):
     GENERAL_KNOWLEDGE = "general_knowledge"
 
 
+class SourceKind(StrEnum):
+    """What a source is, for the model's context and the citation card (ADR 0044)."""
+
+    DOCUMENT = "document"  # one of the workspace's documents
+    WEB = "web"  # a public web page (workspace web search)
+    PRODUCT_GUIDE = "product_guide"  # DocuMind's product guide
+    PLAN_CATALOG = "plan_catalog"  # DocuMind's plans and prices (or the workspace's plan)
+
+
+#: Kinds that describe DocuMind itself rather than anything of the customer's.
+PLATFORM_KINDS = frozenset({SourceKind.PRODUCT_GUIDE, SourceKind.PLAN_CATALOG})
+
+
 @dataclass(frozen=True, slots=True)
 class RetrievedChunk:
     chunk_id: uuid.UUID
@@ -48,6 +61,7 @@ class RetrievedChunk:
     #: Platform knowledge: where the passage came from and which version
     #: ("document-signing.md@3f2a9c01d4e5"), for tracing and citations.
     source_ref: str | None = None
+    kind: SourceKind = SourceKind.DOCUMENT
 
 
 @dataclass(frozen=True, slots=True)
@@ -90,6 +104,10 @@ class Citation:
     spoken_label: str
     #: Public web URL when this citation came from workspace web search.
     url: str | None = None
+    #: What was cited (ADR 0044): "document", "web", "product_guide" or "plan_catalog".
+    source_kind: str = SourceKind.DOCUMENT.value
+    #: For the product guide: page and indexed version ("document-signing.md@3f2a9c01d4e5").
+    source_ref: str | None = None
 
 
 @dataclass(frozen=True, slots=True)
