@@ -34,7 +34,9 @@ from documind.domain.errors import RateLimitedError, ServiceUnavailableError
 logger = logging.getLogger(__name__)
 
 #: Refused, not approximated, while Redis is down.
-FAIL_CLOSED_SCOPES = frozenset({"ai:user", "voice:user"})
+FAIL_CLOSED_SCOPES = frozenset(
+    {"ai:user", "voice:user", "public_qa:ip", "public_qa:ip_day", "public_qa:all"}
+)
 
 
 class LocalWindowCounter:

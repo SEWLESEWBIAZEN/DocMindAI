@@ -314,6 +314,40 @@ Plan (Phase 0): label every context block by type, prompt `rag-answer-v6`, a def
    audit's caveat that Stripe checkout has only been tested against a stand-in. Built in
    Phase 3.
 
+## Visitors on the public website (added 2026-12-05)
+
+Requested after phase 5: let people ask about DocuMind on the landing page before signing up,
+answered in a warm, confident way that is also trustworthy. Built as a second audience of the
+same pipeline, not a second RAG pipeline:
+
+- **Route.** `GET /api/v1/ask-documind` (is it on, limits) and `POST /api/v1/ask-documind`
+  (`{question, history ≤ 10}` → `{answer, status, citations}`); no account, custom CSRF header
+  required. The response carries only the answer, its status and guide or catalog citations:
+  no ids, model, usage or trace.
+- **Nothing of any customer is reachable.** `AnswerRequest.audience = "visitor"`:
+  `visitor_plan()` forces the plan to platform knowledge only (adding the plan catalog for
+  price questions); memory recall and web search are refused in `prepare()`; the context is a
+  nobody (nil ids, `public_only`, so never a workspace's own plan); and the document retriever
+  is replaced by `VisitorQueryEmbedder`, which holds no documents and only embeds the
+  question. The route also drops any citation that isn't product guide or plan catalog.
+- **DocuMind's own providers.** The orchestrator is built with the container's configured
+  LLM and embedding providers; no key is hardcoded and no workspace BYOK is involved. Output
+  is capped at 1,200 tokens.
+- **Bounded.** Per IP per window, per IP per day and global per day, all fail-closed; the
+  feature is off whenever rate limiting is off. Questions and answers are not stored; the
+  browser keeps the last few turns of a visit and sends them back.
+- **Tone without upgrades.** `VISITOR_RULES` (V1–V7, prompt suffix `+visitor-v1`) are appended
+  after `PLATFORM_RULES` and only change presentation: benefit-first opener, short bullets,
+  enthusiasm only from facts, no superlatives or invented numbers, and every limit stated in a
+  "Good to know:" line, which the landing page renders as a visible callout. Every platform
+  rule (status words, prices only from the catalog, no legal claims, decline when not covered)
+  still applies and wins.
+- **Evaluated.** Unit tests (routing, prompt, orchestrator isolation, limits, route) and three
+  `platform` evaluation cases run against the real indexed guide (`pk-visitor-saml`,
+  `pk-visitor-invoice`, `pk-visitor-price`) with two visitor security checks; a mutation that
+  removes the visitor plan is caught. The tone with a real model is **not measured**: the
+  model key available when this was built had expired.
+
 ## Consequences
 
 - Product questions get grounded, cited, status-aware answers without touching customers'

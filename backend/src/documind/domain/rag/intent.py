@@ -23,8 +23,9 @@ from __future__ import annotations
 
 import re
 from collections.abc import Sequence
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from enum import StrEnum
+from typing import Literal
 
 from documind.domain.rag.models import KnowledgeDomain, Turn
 
@@ -500,4 +501,37 @@ def analyze_query(question: str, history: Sequence[Turn] = ()) -> QueryPlan:
         stated_name=name,
         signals=tuple(signals.fired),
         domains=domains,
+    )
+
+
+#: Who is asking. A ``visitor`` is someone on the public website without an account:
+#: every question is about DocuMind, and nothing of any customer is ever searched.
+Audience = Literal["member", "visitor"]
+
+VISITOR_DOMAINS = frozenset({KnowledgeDomain.PLATFORM_KNOWLEDGE})
+
+
+def visitor_plan(question: str, plan: QueryPlan) -> QueryPlan:
+    """The plan for a website visitor: platform knowledge only, whatever the question.
+
+    A visitor has no documents, memories or workspace, so the only knowledge there is
+    to search is DocuMind's own guide and plan catalog. Price and plan words count as
+    a plan question even without the product's name ("how much does it cost?"): on
+    the website, "it" is DocuMind.
+    """
+    text = " ".join(question.split())
+    needs = {KnowledgeNeed.PLATFORM_KNOWLEDGE}
+    if (
+        KnowledgeNeed.PLAN_CATALOG in plan.needs
+        or _PLAN_PHRASE.search(text)
+        or _PRICE_WORDS.search(text)
+    ):
+        needs.add(KnowledgeNeed.PLAN_CATALOG)
+    return replace(
+        plan,
+        intent=QueryIntent.PLATFORM_KNOWLEDGE_QA,
+        needs=frozenset(needs),
+        stated_name=None,
+        signals=(*plan.signals, "visitor"),
+        domains=VISITOR_DOMAINS,
     )

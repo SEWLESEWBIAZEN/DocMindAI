@@ -7159,6 +7159,115 @@
         "title": "ProviderResponse",
         "type": "object"
       },
+      "PublicAskInfo": {
+        "properties": {
+          "enabled": {
+            "title": "Enabled",
+            "type": "boolean"
+          },
+          "max_history_turns": {
+            "title": "Max History Turns",
+            "type": "integer"
+          },
+          "max_question_chars": {
+            "title": "Max Question Chars",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "enabled",
+          "max_question_chars",
+          "max_history_turns"
+        ],
+        "title": "PublicAskInfo",
+        "type": "object"
+      },
+      "PublicAskRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "history": {
+            "items": {
+              "$ref": "#/components/schemas/VisitorTurnRequest"
+            },
+            "maxItems": 10,
+            "title": "History",
+            "type": "array"
+          },
+          "question": {
+            "maxLength": 2000,
+            "minLength": 1,
+            "title": "Question",
+            "type": "string"
+          }
+        },
+        "required": [
+          "question"
+        ],
+        "title": "PublicAskRequest",
+        "type": "object"
+      },
+      "PublicAskResponse": {
+        "properties": {
+          "answer": {
+            "title": "Answer",
+            "type": "string"
+          },
+          "citations": {
+            "items": {
+              "$ref": "#/components/schemas/PublicCitation"
+            },
+            "title": "Citations",
+            "type": "array"
+          },
+          "status": {
+            "enum": [
+              "grounded",
+              "insufficient_context"
+            ],
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "answer",
+          "status",
+          "citations"
+        ],
+        "title": "PublicAskResponse",
+        "type": "object"
+      },
+      "PublicCitation": {
+        "properties": {
+          "excerpt": {
+            "title": "Excerpt",
+            "type": "string"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "number": {
+            "title": "Number",
+            "type": "integer"
+          },
+          "source_kind": {
+            "enum": [
+              "product_guide",
+              "plan_catalog"
+            ],
+            "title": "Source Kind",
+            "type": "string"
+          }
+        },
+        "required": [
+          "number",
+          "label",
+          "excerpt",
+          "source_kind"
+        ],
+        "title": "PublicCitation",
+        "type": "object"
+      },
       "PutKeyRequest": {
         "additionalProperties": false,
         "properties": {
@@ -10055,6 +10164,27 @@
         "title": "VersionResponse",
         "type": "object"
       },
+      "VisitorTurnRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "answer": {
+            "maxLength": 8000,
+            "title": "Answer",
+            "type": "string"
+          },
+          "question": {
+            "maxLength": 2000,
+            "title": "Question",
+            "type": "string"
+          }
+        },
+        "required": [
+          "question",
+          "answer"
+        ],
+        "title": "VisitorTurnRequest",
+        "type": "object"
+      },
       "VoicePolicyRequest": {
         "additionalProperties": false,
         "properties": {
@@ -10628,6 +10758,84 @@
   },
   "openapi": "3.1.0",
   "paths": {
+    "/api/v1/ask-documind": {
+      "get": {
+        "operationId": "public_ask_info_api_v1_ask_documind_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PublicAskInfo"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Whether visitors can ask about DocuMind",
+        "tags": [
+          "public"
+        ]
+      },
+      "post": {
+        "operationId": "public_ask_api_v1_ask_documind_post",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "X-CSRF-Protection",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Csrf-Protection"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PublicAskRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PublicAskResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Ask about DocuMind (public; answered from DocuMind's own documentation)",
+        "tags": [
+          "public"
+        ]
+      }
+    },
     "/api/v1/auth/email-change/confirm": {
       "post": {
         "operationId": "confirm_email_change_api_v1_auth_email_change_confirm_post",

@@ -36,6 +36,7 @@ from documind.application.learning.extraction import StatementRefiner
 from documind.application.learning.feedback import FeedbackService
 from documind.application.learning.retrieval import MemoryRetriever
 from documind.application.learning.service import MemoryService
+from documind.application.platform_knowledge.public_qa import PublicProductAssistant
 from documind.application.ports import EmailMessage, EmailSender, JobDispatcher
 from documind.application.processing.queries import ProcessingQueries
 from documind.application.processing.reindex import IndexFreshness
@@ -621,6 +622,19 @@ def get_rag_orchestrator(
 
 
 RAGOrchestratorDep = Annotated[RAGOrchestrator, Depends(get_rag_orchestrator)]
+
+
+def get_public_product_assistant(container: ContainerDep) -> PublicProductAssistant:
+    """Public "Ask DocuMind" (ADR 0044): DocuMind's own AI providers, guide and catalog
+    only. Built per request; it holds no state of its own."""
+    s = container.settings
+    rag = rag_factory.visitor_orchestrator(
+        s, container.llm_provider, container.embedding_provider, container.session_factory
+    )
+    return PublicProductAssistant(rag, container.rate_limiter, s)
+
+
+PublicProductAssistantDep = Annotated[PublicProductAssistant, Depends(get_public_product_assistant)]
 
 
 async def limit_ai_requests(ctx: WorkspaceCtx, container: ContainerDep) -> None:

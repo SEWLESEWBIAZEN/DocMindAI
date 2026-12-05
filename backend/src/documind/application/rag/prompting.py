@@ -10,6 +10,7 @@ from documind.application.ports import ChatMessage
 from documind.domain.learning.recall import MemoryContext, memory_blocks
 from documind.domain.processing.tokens import estimate_tokens
 from documind.domain.rag.context import neutralize
+from documind.domain.rag.intent import Audience
 from documind.domain.rag.models import PLATFORM_KINDS, BuiltContext, LibraryDocument, Turn
 from documind.domain.rag.prompts import (
     LIBRARY_TEMPLATE,
@@ -22,6 +23,8 @@ from documind.domain.rag.prompts import (
     SCOPE_TEMPLATE,
     SYSTEM_PROMPT,
     USER_TEMPLATE,
+    VISITOR_PROMPT_SUFFIX,
+    VISITOR_RULES,
     WEB_PROMPT_VERSION,
     WEB_SYSTEM_PROMPT,
     WEB_USER_TEMPLATE,
@@ -90,6 +93,7 @@ class PromptManager:
         library: Sequence[LibraryDocument] = (),
         library_total: int = 0,
         memory: MemoryContext | None = None,
+        audience: Audience = "member",
     ) -> list[ChatMessage]:
         """``memory``: saved workspace knowledge and user memories chosen for this answer.
 
@@ -100,6 +104,9 @@ class PromptManager:
         system = SYSTEM_PROMPT + MEMORY_RULES if with_memory else SYSTEM_PROMPT
         if has_platform_sources(context):
             system += PLATFORM_RULES
+        if audience == "visitor":
+            # How to write for someone on the website; never what may be claimed.
+            system += VISITOR_RULES
         messages = [ChatMessage("system", system)]
         for turn in history:
             messages.append(ChatMessage("user", neutralize(turn.question)))
@@ -124,10 +131,17 @@ class PromptManager:
         messages.append(ChatMessage("user", user))
         return messages
 
-    def version_for(self, memory: MemoryContext | None, context: BuiltContext | None = None) -> str:
+    def version_for(
+        self,
+        memory: MemoryContext | None,
+        context: BuiltContext | None = None,
+        audience: Audience = "member",
+    ) -> str:
         version = MEMORY_PROMPT_VERSION if memory is not None and not memory.empty else self.version
         if context is not None and has_platform_sources(context):
             version += PLATFORM_PROMPT_SUFFIX
+        if audience == "visitor":
+            version += VISITOR_PROMPT_SUFFIX
         return version
 
     def web_answer_messages(

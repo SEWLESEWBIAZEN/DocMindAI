@@ -19,6 +19,7 @@ from documind.api.routes import (
     me,
     metrics,
     onboarding,
+    public_ask,
     rag,
     sign,
     sso,
@@ -46,6 +47,7 @@ api_router.include_router(google.router)
 api_router.include_router(sso.router)
 api_router.include_router(sso.scim_router)
 api_router.include_router(rag.router)
+api_router.include_router(public_ask.router)
 api_router.include_router(integrations.router)
 api_router.include_router(integrations.slack_router)
 api_router.include_router(conversations.router)

@@ -73,7 +73,13 @@ from documind.domain.rag.citations import (
 )
 from documind.domain.rag.context import build_context
 from documind.domain.rag.coverage import wants_document_coverage
-from documind.domain.rag.intent import QueryPlan, analyze_query, user_statements
+from documind.domain.rag.intent import (
+    Audience,
+    QueryPlan,
+    analyze_query,
+    user_statements,
+    visitor_plan,
+)
 from documind.domain.rag.models import (
     BuiltContext,
     Citation,
@@ -88,6 +94,7 @@ from documind.domain.rag.prompts import (
     INSUFFICIENT_CONTEXT_SENTINEL,
     PLATFORM_NOT_COVERED_ANSWER,
     PROFILE_MISSING_ANSWER,
+    VISITOR_NOT_COVERED_ANSWER,
 )
 from documind.infrastructure.database.repositories.visibility import viewer_of
 
@@ -177,6 +184,9 @@ class AnswerRequest:
     #: (condensed) query, its embedding when retrieval made one, and the embedding
     #: model. Its result replaces ``memory``.
     recall: RecallMemories | None = None
+    #: ADR 0044: a website ``visitor`` (no account) is answered from DocuMind's own
+    #: guide and plan catalog only, in the visitor presentation.
+    audience: Audience = "member"
 
 
 @dataclass(slots=True)
@@ -200,6 +210,7 @@ class PreparedAnswer:
     #: Source numbers of guide passages no longer in the active guide when the answer
     #: finished (the page was re-indexed or retired meanwhile): not citable.
     withdrawn: frozenset[int] = frozenset()
+    audience: Audience = "member"
 
 
 def _without_sentinel(text: str) -> str:
@@ -273,6 +284,10 @@ class RAGOrchestrator:
         query = condensed.query if condensed else question
         cover = wants_document_coverage(question)
         plan = analyze_query(question, history)
+        visitor = request.audience == "visitor"
+        if visitor:
+            # Nothing of any customer exists for a visitor: DocuMind's own knowledge only.
+            plan = visitor_plan(question, plan)
         # ADR 0044: the plan decides which knowledge domains are searched, before any
         # search runs. A question about DocuMind itself never searches the customer's
         # documents (they are not evidence about the product), and a question about
@@ -292,13 +307,13 @@ class RAGOrchestrator:
         platform: PlatformRetrieval | None = None
         if plan.platform:
             platform = await self._search_platform(ctx, query, retrieval, plan)
-        memory = request.memory
+        memory = None if visitor else request.memory
         wants_memory = plan.searches(KnowledgeDomain.ORGANIZATION_KNOWLEDGE) or plan.searches(
             KnowledgeDomain.PERSONAL_MEMORY
         )
         if not wants_memory:
             memory = None
-        elif request.recall is not None:
+        elif request.recall is not None and not visitor:
             # The same query and vector as the document search: memories are part
             # of what the assistant knows, found by meaning like passages are.
             memory = await request.recall(query, retrieval.query_vector, retrieval.embedding_model)
@@ -348,12 +363,13 @@ class RAGOrchestrator:
             condense_usage=condensed.usage if condensed else LLMUsage(),
             started=started,
             scope_documents=retrieval.scoped_documents,
-            allow_web_search=request.allow_web_search,
+            allow_web_search=request.allow_web_search and not visitor,
             memory=memory,
             plan=plan,
             assembled=assembled,
             workspace_id=ctx.workspace_id,
             platform=platform,
+            audience=request.audience,
         )
 
     async def _search_platform(
@@ -424,7 +440,9 @@ class RAGOrchestrator:
             # No citations on a "not in the documents" answer, so no markers either: the
             # real model sometimes still writes [1] after the sentinel.
             fallback = INSUFFICIENT_CONTEXT_ANSWER
-            if prep.plan is not None and prep.plan.platform_only:
+            if prep.audience == "visitor":
+                fallback = VISITOR_NOT_COVERED_ANSWER
+            elif prep.plan is not None and prep.plan.platform_only:
                 fallback = PLATFORM_NOT_COVERED_ANSWER
             elif model is None and prep.plan is not None and prep.plan.personal:
                 fallback = PROFILE_MISSING_ANSWER
@@ -447,7 +465,7 @@ class RAGOrchestrator:
             prompt_version=(
                 self._prompts.web_version
                 if prep.used_web_search
-                else self._prompts.version_for(prep.memory, prep.context)
+                else self._prompts.version_for(prep.memory, prep.context, prep.audience)
             ),
             retrieval_mode=prep.retrieval.mode,
             usage=AnswerUsage(
@@ -534,6 +552,7 @@ class RAGOrchestrator:
             library=prep.retrieval.library,
             library_total=prep.retrieval.library_total,
             memory=prep.memory,
+            audience=prep.audience,
         )
 
     def _can_web_fallback(self, prep: PreparedAnswer) -> bool:

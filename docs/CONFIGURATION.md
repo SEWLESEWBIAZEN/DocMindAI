@@ -431,6 +431,30 @@ Redis is unavailable, requests are allowed and an error is logged.
 Customer-worker endpoints (`/worker/v1/*`) are limited to 120 requests per minute per client
 address. This limit is fixed.
 
+## Ask DocuMind on the public website (ADR 0044)
+
+Visitors can ask about DocuMind on the landing page before signing up
+(`GET`/`POST /api/v1/ask-documind`, no account). Answers come only from DocuMind's product
+guide and plan catalog, through DocuMind's own configured AI provider and embedding model
+(`LLM_*`, `EMBEDDING_*`); no workspace's key, document, memory or web search is used.
+Questions are not stored. DocuMind pays for every answer, so it is bounded:
+
+| Variable                              | Default | Description                                             |
+| ------------------------------------- | ------- | ------------------------------------------------------- |
+| `PUBLIC_PRODUCT_QA_ENABLED`           | `true`  | Switch. Also off whenever `RATE_LIMIT_ENABLED` is `false`, since nothing would then bound the cost. |
+| `PUBLIC_PRODUCT_QA_PER_IP`            | `8`     | Questions per client IP per window.                     |
+| `PUBLIC_PRODUCT_QA_WINDOW_SECONDS`    | `600`   | Window for the above.                                   |
+| `PUBLIC_PRODUCT_QA_PER_IP_DAILY`      | `40`    | Questions per client IP per day.                        |
+| `PUBLIC_PRODUCT_QA_DAILY_LIMIT`       | `500`   | Questions from all visitors together per day.           |
+
+These limits fail closed: if Redis is unavailable, visitors get 429 instead of an answer.
+The client IP is the address the API sees (`request.client.host`, after uvicorn's
+`--proxy-headers`), the same one the login limits use. The production stack trusts forwarded
+headers from any address (`--forwarded-allow-ips '*'`), so a client that sends its own
+`X-Forwarded-For` may be able to choose the IP it is counted under; the global daily limit
+still applies. Not verified in a deployed environment.
+Answers are limited to 1,200 output tokens.
+
 ## Email (SMTP)
 
 | Variable                | Default                                  | Description                                     |

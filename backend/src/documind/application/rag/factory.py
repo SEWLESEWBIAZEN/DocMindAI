@@ -5,8 +5,9 @@ from __future__ import annotations
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from documind.application.ai.resolver import WorkspaceAI
+from documind.application.platform_knowledge.public_qa import VisitorQueryEmbedder
 from documind.application.platform_knowledge.retrieval import PlatformKnowledgeRetriever
-from documind.application.ports import WebSearchProvider
+from documind.application.ports import EmbeddingProvider, LLMProvider, WebSearchProvider
 from documind.application.rag.condense import QueryCondenser
 from documind.application.rag.orchestrator import GenerationOptions, RAGOrchestrator
 from documind.application.rag.retrieval import RetrievalOptions, RetrievalService
@@ -77,4 +78,31 @@ def rag_orchestrator(
         ),
         web_search=web_search_provider(s),
         platform=platform_knowledge(control_sessions, s) if control_sessions else None,
+    )
+
+
+def visitor_orchestrator(
+    s: Settings,
+    llm: LLMProvider,
+    embedder: EmbeddingProvider,
+    control_sessions: async_sessionmaker[AsyncSession],
+) -> RAGOrchestrator:
+    """For website visitors (ADR 0044): DocuMind's own AI, no documents, no web search,
+    only the product guide and plan catalog."""
+    return RAGOrchestrator(
+        VisitorQueryEmbedder(embedder),  # type: ignore[arg-type]  # no documents to search
+        llm,
+        GenerationOptions(
+            max_output_tokens=min(s.llm_max_output_tokens, 1200),
+            temperature=s.llm_temperature,
+            context_max_tokens=s.rag_context_max_tokens,
+            history_max_turns=s.conversation_history_turns,
+            history_max_tokens=s.conversation_history_max_tokens,
+            trace_debug=False,
+        ),
+        condenser=QueryCondenser(
+            llm, enabled=s.conversation_condense_followups, temperature=s.llm_temperature
+        ),
+        web_search=None,
+        platform=platform_knowledge(control_sessions, s),
     )

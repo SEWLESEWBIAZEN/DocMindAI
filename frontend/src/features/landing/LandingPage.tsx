@@ -1,5 +1,6 @@
 import './landing.css'
 
+import { AskDocuMind } from './sections/AskDocuMind'
 import { Benefits } from './sections/Benefits'
 import { CapabilityStrip } from './sections/CapabilityStrip'
 import { FinalCta } from './sections/FinalCta'
@@ -21,6 +22,7 @@ export function LandingPage() {
       <main id="main">
         <Hero />
         <CapabilityStrip />
+        <AskDocuMind />
         <Benefits />
         <UseCases />
         <HowItWorks />

@@ -4,6 +4,7 @@ import { Logo } from '../components/Logo'
 
 // Absolute, so the links also work from /pricing.
 const NAV = [
+  { href: '/#ask', label: 'Ask DocuMind' },
   { href: '/#benefits', label: 'Benefits' },
   { href: '/#use-cases', label: 'Use cases' },
   { href: '/#how-it-works', label: 'How it works' },

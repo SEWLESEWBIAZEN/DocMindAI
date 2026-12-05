@@ -4,6 +4,24 @@
  */
 
 export interface paths {
+    "/api/v1/ask-documind": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Whether visitors can ask about DocuMind */
+        get: operations["public_ask_info_api_v1_ask_documind_get"];
+        put?: never;
+        /** Ask about DocuMind (public; answered from DocuMind's own documentation) */
+        post: operations["public_ask_api_v1_ask_documind_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/auth/email-change/confirm": {
         parameters: {
             query?: never;
@@ -5777,6 +5795,48 @@ export interface components {
              */
             status: string;
         };
+        /** PublicAskInfo */
+        PublicAskInfo: {
+            /** Enabled */
+            enabled: boolean;
+            /** Max History Turns */
+            max_history_turns: number;
+            /** Max Question Chars */
+            max_question_chars: number;
+        };
+        /** PublicAskRequest */
+        PublicAskRequest: {
+            /** History */
+            history?: components["schemas"]["VisitorTurnRequest"][];
+            /** Question */
+            question: string;
+        };
+        /** PublicAskResponse */
+        PublicAskResponse: {
+            /** Answer */
+            answer: string;
+            /** Citations */
+            citations: components["schemas"]["PublicCitation"][];
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "grounded" | "insufficient_context";
+        };
+        /** PublicCitation */
+        PublicCitation: {
+            /** Excerpt */
+            excerpt: string;
+            /** Label */
+            label: string;
+            /** Number */
+            number: number;
+            /**
+             * Source Kind
+             * @enum {string}
+             */
+            source_kind: "product_guide" | "plan_catalog";
+        };
         /** PutKeyRequest */
         PutKeyRequest: {
             /**
@@ -6856,6 +6916,13 @@ export interface components {
             /** Version */
             version: number;
         };
+        /** VisitorTurnRequest */
+        VisitorTurnRequest: {
+            /** Answer */
+            answer: string;
+            /** Question */
+            question: string;
+        };
         /** VoicePolicyRequest */
         VoicePolicyRequest: {
             /**
@@ -7084,6 +7151,61 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
+    public_ask_info_api_v1_ask_documind_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PublicAskInfo"];
+                };
+            };
+        };
+    };
+    public_ask_api_v1_ask_documind_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-CSRF-Protection"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PublicAskRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PublicAskResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     confirm_email_change_api_v1_auth_email_change_confirm_post: {
         parameters: {
             query?: never;

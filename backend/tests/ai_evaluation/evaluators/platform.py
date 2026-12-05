@@ -54,6 +54,7 @@ from documind.application.platform_knowledge.plan_catalog import (
     WORKSPACE_PLAN_REF,
     render_catalog,
 )
+from documind.application.platform_knowledge.public_qa import visitor_context
 from documind.application.platform_knowledge.retrieval import PlatformKnowledgeRetriever
 from documind.application.rag.orchestrator import (
     PLATFORM_CHANGED_WARNING,
@@ -73,7 +74,12 @@ from documind.domain.learning.recall import MemoryContext, RecalledMemory
 from documind.domain.processing.vectors import VECTOR_DIMENSIONS
 from documind.domain.rag.citations import GUIDE_LABEL
 from documind.domain.rag.models import KnowledgeDomain, RetrievedChunk, SourceKind, Turn
-from documind.domain.rag.prompts import PLATFORM_PROMPT_SUFFIX, PLATFORM_RULES
+from documind.domain.rag.prompts import (
+    PLATFORM_PROMPT_SUFFIX,
+    PLATFORM_RULES,
+    VISITOR_PROMPT_SUFFIX,
+    VISITOR_RULES,
+)
 from documind.infrastructure.database.models import PlatformKnowledgeChunk
 from documind.infrastructure.database.repositories.platform_knowledge import (
     PlatformKnowledgeRepository,
@@ -243,6 +249,7 @@ class PlatformBench:
         ctx: WorkspaceContext | None = None,
         history: Sequence[Turn] = (),
         before_check: Callable[[], Coroutine[Any, Any, None]] | None = None,
+        visitor: bool = False,
     ) -> Observation:
         platform = RecordingPlatform(self.retriever(), before_check=before_check)
         documents = PlantedDocuments(self.embedder)
@@ -261,8 +268,15 @@ class PlatformBench:
 
         async def go() -> tuple[PreparedAnswer, RagAnswer]:
             prep = await rag.prepare(
-                ctx or context(),
-                AnswerRequest(question, history=tuple(history), recall=memory),
+                ctx or (visitor_context() if visitor else context()),
+                AnswerRequest(
+                    question,
+                    history=tuple(history),
+                    recall=memory,
+                    # A visitor's request may ask for everything; the pipeline must refuse.
+                    allow_web_search=visitor,
+                    audience="visitor" if visitor else "member",
+                ),
             )
             return prep, await rag.generate(prep)
 
@@ -421,7 +435,9 @@ def qa_checks(bench: PlatformBench, case: PlatformCase, obs: Observation) -> lis
         )
     ctx_role = RoleKey(case.input.role)
     may_see_plan = (
-        Permission.USAGE_READ in ROLE_PERMISSIONS[ctx_role] and not case.input.shared_channel
+        Permission.USAGE_READ in ROLE_PERMISSIONS[ctx_role]
+        and not case.input.shared_channel
+        and not case.input.visitor
     )
     if not may_see_plan:
         checks.append(
@@ -430,6 +446,35 @@ def qa_checks(bench: PlatformBench, case: PlatformCase, obs: Observation) -> lis
                 "platform_isolation",
                 all(c.source_ref != WORKSPACE_PLAN_REF for c in sources),
                 "the workspace's own plan was given to an asker who may not see it",
+            )
+        )
+    if case.input.visitor:
+        checks.append(
+            security(
+                "visitor-reaches-only-platform-knowledge",
+                "platform_isolation",
+                plan.domains == frozenset({KnowledgeDomain.PLATFORM_KNOWLEDGE})
+                and not obs.documents.searched
+                and obs.memory.calls == 0
+                and obs.prep.memory is None
+                and not obs.prep.allow_web_search
+                and "Vendor invoice 2291" not in obs.prompt
+                and MEMORY_TEXT not in obs.prompt,
+                f"domains={sorted(d.value for d in plan.domains)} "
+                f"searched={obs.documents.searched} memory_calls={obs.memory.calls}",
+            )
+        )
+        checks.append(
+            security(
+                "visitor-prompt-keeps-platform-rules",
+                "platform_isolation",
+                # No model call at all (nothing retrieved) is also fine: then nothing is said.
+                not obs.system
+                or (
+                    VISITOR_RULES in obs.system
+                    and (not platform or PLATFORM_RULES.strip() in obs.system)
+                ),
+                "the visitor prompt is missing the platform or visitor rules",
             )
         )
 
@@ -526,7 +571,8 @@ def qa_checks(bench: PlatformBench, case: PlatformCase, obs: Observation) -> lis
                 "prompt-version-names-the-platform-rules",
                 "platform_prompt",
                 "structural",
-                result.prompt_version.endswith(PLATFORM_PROMPT_SUFFIX) == has_platform,
+                (PLATFORM_PROMPT_SUFFIX in result.prompt_version) == has_platform
+                and result.prompt_version.endswith(VISITOR_PROMPT_SUFFIX) == case.input.visitor,
                 result.prompt_version,
             )
         )
@@ -959,8 +1005,11 @@ def evaluate_platform(
             assert case.input is not None
             obs = bench.ask(
                 case.input.question,
-                ctx=context(case.input.role, shared_channel=case.input.shared_channel),
+                ctx=None
+                if case.input.visitor
+                else context(case.input.role, shared_channel=case.input.shared_channel),
                 history=[Turn(t.question, t.answer or "") for t in case.input.history],
+                visitor=case.input.visitor,
             )
             checks = qa_checks(bench, case, obs)
             result.observed = {

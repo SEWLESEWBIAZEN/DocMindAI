@@ -115,6 +115,14 @@ class Settings(BaseSettings):
     platform_guide_dir: str | None = None
     #: Guide passages added to the context of a question about DocuMind.
     platform_knowledge_top_k: int = Field(default=5, ge=1, le=20)
+    # Public "Ask DocuMind" on the website (ADR 0044): visitors without an account ask
+    # about DocuMind, answered from the guide and plan catalog on DocuMind's own AI keys.
+    # Bounded per IP and per day overall; set the switch to false to turn it off.
+    public_product_qa_enabled: bool = True
+    public_product_qa_per_ip: int = Field(default=8, ge=1, le=1000)
+    public_product_qa_window_seconds: int = Field(default=600, ge=10, le=86_400)
+    public_product_qa_per_ip_daily: int = Field(default=40, ge=1, le=10_000)
+    public_product_qa_daily_limit: int = Field(default=500, ge=1, le=1_000_000)
     ocr_enabled: bool = True
     ocr_languages: str = Field(default="eng", pattern=r"^[a-z_]{3,}(\+[a-z_]{3,})*$")
     ocr_dpi: int = Field(default=300, ge=72, le=600)

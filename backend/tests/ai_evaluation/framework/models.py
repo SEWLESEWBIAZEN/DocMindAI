@@ -331,6 +331,8 @@ class PlatformInput(_Strict):
     role: Literal["owner", "admin", "member", "viewer"] = "member"
     #: Asked where others read the answer (a Slack shared channel).
     shared_channel: bool = False
+    #: Asked by a visitor on the public website (no account; ``role`` is ignored).
+    visitor: bool = False
 
 
 class PlatformExpected(_Strict):
