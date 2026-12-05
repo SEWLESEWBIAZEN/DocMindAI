@@ -734,6 +734,72 @@ async def _mfa_reset(
     return 0
 
 
+async def _platform_knowledge(
+    container: Container, command: str, *, force: bool, dry_run: bool, as_json: bool
+) -> int:
+    """Index the DocuMind product guide, or show what is indexed (ADR 0044)."""
+    from documind.application.platform_knowledge.ingestion import (
+        PlatformKnowledgeIngestor,
+        index_status,
+        resolve_guide_dir,
+    )
+    from documind.domain.processing.chunking import ChunkingOptions
+
+    s = container.settings
+    ingestor = PlatformKnowledgeIngestor(
+        container.session_factory,
+        container.embedding_provider,  # DocuMind's own provider: never a workspace key
+        resolve_guide_dir(s.platform_guide_dir),
+        chunking=ChunkingOptions(
+            max_tokens=s.chunk_max_tokens,
+            overlap_tokens=s.chunk_overlap_tokens,
+            respect_pages=False,
+        ),
+        batch_size=s.embedding_batch_size,
+    )
+    if command == "status":
+        status = await index_status(ingestor)
+        if as_json:
+            _print(status.as_dict())
+            return 0 if status.up_to_date else 1
+        print(f"guide:           {status.guide_dir or 'not found'}")  # noqa: T201
+        print(f"embedding model: {status.embedding_model}")  # noqa: T201
+        if status.manifest_error:
+            print(f"MANIFEST ERROR:  {status.manifest_error}")  # noqa: T201
+        for p in status.pages:
+            version = p.indexed_hash[:12] if p.indexed_hash else "-"
+            print(f"  {p.state:<12} {p.path:<36} v{version:<12} {p.chunk_count:>3} chunks")  # noqa: T201
+        for path in status.retired:
+            print(f"  {'retired':<12} {path}")  # noqa: T201
+        for run in status.last_runs[:1]:
+            print(  # noqa: T201
+                f"last run: {run['outcome']} at {run['started_at']} "
+                f"(+{run['added']} ~{run['updated']} ={run['unchanged']} "
+                f"-{run['retired']} !{run['failed']})"
+            )
+            for err in run["errors"]:  # type: ignore[attr-defined]
+                print(f"  FAILED {err['path']}: {err['code']}: {err['message']}")  # noqa: T201
+        return 0 if status.up_to_date else 1
+    report = await ingestor.ingest(force=force, dry_run=dry_run)
+    if as_json:
+        _print(report.as_dict())
+    else:
+        print(f"{report.outcome}: guide {report.guide_dir or 'not found'}")  # noqa: T201
+        for label, paths in (
+            ("added", report.added),
+            ("updated", report.updated),
+            ("retired", report.retired),
+        ):
+            for path in paths:
+                print(f"  {label:<9} {path}")  # noqa: T201
+        print(f"  unchanged {len(report.unchanged)} page(s)")  # noqa: T201
+        for err in report.errors:
+            print(f"  FAILED    {err.path}: {err.code}: {err.message}")  # noqa: T201
+        if report.message:
+            print(f"  {report.message}")  # noqa: T201
+    return report.exit_code
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(
         prog="documind-manage",
@@ -838,6 +904,20 @@ def main(argv: list[str] | None = None) -> int:
         "check", help="check the configured models are available to the configured keys"
     )
     ai_check.add_argument("--json", dest="ai_json", action="store_true", help="JSON output")
+    pk = sub.add_parser(
+        "platform-knowledge", help="index the DocuMind product guide (ADR 0044; operators only)"
+    )
+    pk_sub = pk.add_subparsers(dest="pk_command", required=True)
+    pk_ingest = pk_sub.add_parser(
+        "ingest", help="index new and changed guide pages; retire removed ones"
+    )
+    pk_ingest.add_argument("--force", action="store_true", help="re-index every page")
+    pk_ingest.add_argument("--dry-run", action="store_true", help="show what would change")
+    pk_ingest.add_argument("--json", dest="pk_json", action="store_true", help="JSON output")
+    pk_status = pk_sub.add_parser(
+        "status", help="indexed version of each page, pending changes and recent runs"
+    )
+    pk_status.add_argument("--json", dest="pk_json", action="store_true", help="JSON output")
     ev = sub.add_parser("eval", help="score answers on a fixed set of questions (ADR 0038)")
     ev.add_argument("workspace_id", type=uuid.UUID)
     ev.add_argument(
@@ -927,6 +1007,18 @@ def main(argv: list[str] | None = None) -> int:
         return asyncio.run(
             _with_container(
                 lambda c: _agreement_finalize(c, args.agreement_id, args.workspace, args.now)
+            )
+        )
+    if args.command == "platform-knowledge":
+        return asyncio.run(
+            _with_container(
+                lambda c: _platform_knowledge(
+                    c,
+                    args.pk_command,
+                    force=getattr(args, "force", False),
+                    dry_run=getattr(args, "dry_run", False),
+                    as_json=args.pk_json,
+                )
             )
         )
     if args.command == "ai":

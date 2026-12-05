@@ -161,6 +161,7 @@ services:
       - >-
         alembic upgrade head &&
         documind-manage bootstrap-storage &&
+        { documind-manage platform-knowledge ingest || echo 'WARNING: platform knowledge ingestion did not complete'; } &&
         exec uvicorn documind.asgi:app --host 0.0.0.0 --port 8000 --reload --reload-dir src
     volumes:
       - ./backend/src:/app/src
@@ -168,6 +169,7 @@ services:
       - ./backend/alembic_dataplane:/app/alembic_dataplane
       - ./backend/alembic.ini:/app/alembic.ini:ro
       - ./backend/tests:/app/tests
+      - ./docs/product-guide:/app/product-guide:ro  # platform knowledge (ADR 0044)
     ports:
       - "127.0.0.1:${BACKEND_HOST_PORT:-8000}:8000"
     depends_on:

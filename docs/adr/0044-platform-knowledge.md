@@ -120,19 +120,37 @@ chat pipeline.
 ### Ingestion (Phase 2)
 
 - Source of truth: Markdown in `docs/product-guide/`, listed in an explicit allow-list
-  (`docs/product-guide/manifest.json`), copied into the backend image at
-  `PLATFORM_GUIDE_DIR`.
-- `documind-manage platform-knowledge ingest | status | list [--failed]` (operator only; no
-  HTTP route). Optionally run once on deploy.
-- Per file: hash → unchanged files are skipped (no new rows, no embedding calls); changed files
-  are re-extracted with the existing Markdown extractor, chunked with `chunk_document`,
-  embedded with the **platform** embedding adapter (DocuMind's cost, metered as source
-  `platform_knowledge`), and their chunks replaced in one transaction; files no longer in the
-  manifest are marked `retired` and their chunks deleted, so they can't be retrieved.
-- The index records which embedding model it holds; re-running after an embedding-model
-  change re-embeds.
+  (`docs/product-guide/manifest.json`). The backend image gets the guide at
+  `/app/product-guide` through a named build context (`--build-context
+  product-guide=docs/product-guide`; production compose and CI pass it). Without it the image
+  has an empty guide directory and ingestion reports that the guide wasn't found.
+  `PLATFORM_GUIDE_DIR` overrides the location; development uses the repository checkout.
+- Manifest paths must be canonical relative `.md` paths inside the guide directory: no `..`,
+  absolute paths, hidden files, backslashes or second spellings (`./a.md`). At most 200 pages
+  of 1 MiB each.
+- `documind-manage platform-knowledge ingest [--force] [--dry-run] [--json]` and
+  `platform-knowledge status [--json]`. Operator only: there is no HTTP route (a test asserts
+  it). Production `migrate` and the development backend run `ingest` on start, best effort.
+- Per file: SHA-256 → files whose hash and embedding model are unchanged are skipped (no
+  writes, no embedding calls); changed files are extracted with the existing Markdown
+  extractor, chunked with `chunk_document`, embedded with **DocuMind's own** embedding
+  adapter (`container.embedding_provider`, never a workspace's BYOK key), and their chunks
+  replaced in one transaction. Files no longer in the manifest are marked `retired` and their
+  chunks deleted, so they can't be retrieved. Listed again, they are indexed again.
+- Each chunk keeps its heading path and the status words of its nearest section
+  (`capability_status`); the source label ("DocuMind product guide: <title>") is part of the
+  embedded text.
+- **Cost:** embedding tokens are recorded on the run (`platform_knowledge_runs`), not as
+  workspace usage: `usage_records` are per workspace, and no customer should be billed for
+  DocuMind's documentation. (This replaces "metered as source `platform_knowledge`" in the
+  first draft of this ADR.)
+- The index records which embedding model each page was embedded with; a run with another
+  model re-embeds every page.
 - A missing or unreadable file fails that file, is reported in the run, and leaves the previous
-  version in place (never a half-written document).
+  version in place (never a half-written document). An embedding failure does the same.
+- A PostgreSQL advisory lock allows one run at a time; a second run reports `busy` and changes
+  nothing. Runs record counts and per-file error codes, never guide text or provider payloads.
+- Exit codes: 0 done or nothing to do, 1 some pages failed, 2 nothing could be done.
 
 ### Routing (Phase 3)
 
@@ -218,9 +236,9 @@ turn they build on (as they inherit needs today).
 
 | Phase | Scope | Review gate |
 |---|---|---|
-| 0 | This assessment | **now** |
-| 1 | `docs/product-guide/` written from the audit; no code | guide reviewed for accuracy |
-| 2 | Migration 0030, ingestion service, CLI, image packaging, tests | idempotency and isolation tests pass |
+| 0 | This assessment | reviewed 2026-12-05 |
+| 1 | `docs/product-guide/` written from the audit; no code | done; reviewed |
+| 2 | Migration 0030, ingestion service, CLI, image packaging, tests | built; awaiting review |
 | 3 | Domains in `analyze_query`, platform retriever in `prepare()` | routing tests pass; existing suites unchanged |
 | 4 | Context labels, prompt v6, `source_kind` citations, UI card | citation tests pass |
 | 5 | `PLATFORM_KNOWLEDGE_QA` evaluation, security regressions, report | actual results recorded |

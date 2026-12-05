@@ -124,6 +124,7 @@ jobs:
             -t documind-backend:dev backend
 
           docker build --target runtime \
+            --build-context product-guide=docs/product-guide \
             -t documind-backend:runtime backend
 
       - name: Build frontend (dev and build)

@@ -48,7 +48,13 @@ A section may carry two words, for example "Not fully verified; configuration-de
    binding", "qualified").
 5. Plain language; no internal file paths, class names or environment variables in the pages
    (this README may have them).
-6. After editing, re-index: `documind-manage platform-knowledge ingest` (Phase 2).
+6. Only pages listed in `manifest.json` are indexed. Add a new page there, or it will never be
+   answered from; remove it there to retire it.
+7. Every capability section starts with a `Status:` line using the status words above (two may
+   be combined with ";"; a qualifier goes in parentheses). A unit test rejects any other word,
+   and any currency sign.
+8. After editing, re-index: `documind-manage platform-knowledge ingest` (deploys do it
+   automatically; `platform-knowledge status` shows what is indexed).
 
 ## Facts checked in the code while writing the guide (2026-12-05)
 

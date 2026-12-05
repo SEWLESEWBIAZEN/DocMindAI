@@ -110,6 +110,9 @@ class Settings(BaseSettings):
     chunk_overlap_tokens: int = Field(default=60, ge=0, le=1000)
     # Keep each chunk on a single page so citations point at exact pages.
     chunk_respect_pages: bool = True
+    # The DocuMind product guide indexed as platform knowledge (ADR 0044). Unset: the
+    # image's copy (/app/product-guide), else the repository's docs/product-guide.
+    platform_guide_dir: str | None = None
     ocr_enabled: bool = True
     ocr_languages: str = Field(default="eng", pattern=r"^[a-z_]{3,}(\+[a-z_]{3,})*$")
     ocr_dpi: int = Field(default=300, ge=72, le=600)

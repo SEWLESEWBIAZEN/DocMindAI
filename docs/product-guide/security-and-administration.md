@@ -48,7 +48,7 @@ Status: Available
 
 ### Passkeys
 
-Status: Available as a second step; passwordless sign-in planned
+Status: Available (as a second step); Planned (passwordless sign-in)
 
 A passkey can confirm your sign-in after your password. Signing in with a passkey instead of a
 password is planned.
@@ -102,7 +102,7 @@ key only** prevents DocuMind's key from ever being used. Owners manage the subsc
 
 ## Where data is stored
 
-Status: depends on the option; see [integrations](integrations.md)
+Status: Configuration-dependent (owners choose, the plan decides which options exist, and each option's status is in [integrations](integrations.md))
 
 Owners choose the storage and database for an organization's documents and conversations, and
 approve moving existing data. Credentials for your own storage or database are stored

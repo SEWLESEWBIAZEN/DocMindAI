@@ -201,6 +201,7 @@ live database. Data written after the backup is lost, so compare the audit log b
 | Rotate the credential key ring | Add the new key **first** in `CREDENTIAL_ENCRYPTION_KEYS`, restart, then run `documind-manage credentials rewrap`. Keep the old key while backups need it ([`disaster-recovery.md`](disaster-recovery.md#key-rotation)) |
 | Infrastructure migrations | `documind-manage migrations list`, then `run <id>`, `resume <id>` or `abort <id>` ([`incident-response.md`](incident-response.md#migration-stuck)) |
 | AI models available to the keys | `documind-manage ai check` (exit 1: a configured model is missing) |
+| Product guide index (platform knowledge, [ADR 0044](../adr/0044-platform-knowledge.md)) | `migrate` indexes the guide at every deploy; a failure prints a warning and does not stop the deploy. `documind-manage platform-knowledge status` shows the indexed version of each page and the last runs (exit 1: something isn't current). `documind-manage platform-knowledge ingest` re-indexes changed pages only; `--dry-run` shows the plan, `--force` re-embeds everything. It uses DocuMind's own embedding key, never a customer's |
 | Orphaned objects | `documind-manage orphans` (report), then `orphans --delete` ([`incident-response.md`](incident-response.md#orphaned-objects)) |
 | Certificates | Automatic. Force a renewal with `docker compose --profile letsencrypt run --rm --entrypoint certbot certbot renew --force-renewal` |
 | Logs | JSON on stdout, rotated by Docker (20 MB × 5 per service). Ship them to your log system. Secrets are redacted |
