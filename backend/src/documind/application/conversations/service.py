@@ -9,6 +9,7 @@ conversation that doesn't exist.
 from __future__ import annotations
 
 import asyncio
+import logging
 import uuid
 from collections.abc import AsyncIterator, Sequence
 from dataclasses import dataclass
@@ -43,9 +44,12 @@ from documind.application.identity.common import (
     audit_repository,
     utcnow,
 )
+from documind.application.learning.capture import LearningCapture
+from documind.application.learning.retrieval import MemoryRetriever, QueryVector
+from documind.application.learning.service import MemoryService
 from documind.application.ports import CancellationRegistry
-from documind.application.rag.orchestrator import AnswerRequest, RAGOrchestrator
-from documind.application.rag.retrieval import MAX_QUERY_CHARS
+from documind.application.rag.orchestrator import AnswerRequest, RAGOrchestrator, has_context
+from documind.application.rag.retrieval import MAX_QUERY_CHARS, SearchWarning
 from documind.domain.errors import (
     ConflictError,
     NotFoundError,
@@ -54,6 +58,7 @@ from documind.domain.errors import (
 )
 from documind.domain.identity.permissions import Permission
 from documind.domain.identity.policies import WorkspaceContext
+from documind.domain.learning.recall import MemoryContext
 from documind.infrastructure.database.models import Conversation, Message
 from documind.infrastructure.database.repositories.conversations import (
     ConversationRepository,
@@ -62,6 +67,8 @@ from documind.infrastructure.database.repositories.conversations import (
 from documind.infrastructure.database.repositories.feedback import FeedbackRepository
 from documind.infrastructure.database.repositories.retrieval import RetrievalRepository
 from documind.infrastructure.database.repositories.visibility import viewer_of
+
+logger = logging.getLogger(__name__)
 
 TITLE_MAX = 200
 AUTO_TITLE_CHARS = 80
@@ -95,6 +102,20 @@ def auto_title(question: str) -> str:
     return cut.rstrip(" ,.;:") + "…"
 
 
+def _memory_notice(memory: MemoryContext) -> SearchWarning:
+    """Tell the reader the answer took saved knowledge or their memories into account."""
+    parts = []
+    if memory.workspace:
+        n = len(memory.workspace)
+        parts.append(f"{n} item{'s' if n != 1 else ''} of your workspace's saved knowledge")
+    if memory.personal:
+        n = len(memory.personal)
+        parts.append(f"{n} thing{'s' if n != 1 else ''} you asked me to remember")
+    return SearchWarning(
+        "memory_used", "This answer took into account " + " and ".join(parts) + "."
+    )
+
+
 def _clean_question(content: str) -> str:
     text = content.strip()
     if not text:
@@ -116,6 +137,9 @@ class ConversationService:
         runner: ReplyRunner,
         cancellation: CancellationRegistry,
         stale_after_seconds: int,
+        capture: LearningCapture | None = None,
+        recall: MemoryRetriever | None = None,
+        memories: MemoryService | None = None,
     ) -> None:
         self._session = session
         self._conversations = ConversationRepository(session)
@@ -127,6 +151,10 @@ class ConversationService:
         self._runner = runner
         self._cancellation = cancellation
         self._stale = timedelta(seconds=stale_after_seconds)
+        # Conversational memory (ADR 0043); all optional, off when not configured.
+        self._capture = capture
+        self._recall = recall
+        self._memories = memories
 
     # ----------------------------------------------------------------- helpers
 
@@ -274,6 +302,9 @@ class ConversationService:
     async def delete(self, ctx: WorkspaceContext, conversation_id: uuid.UUID) -> None:
         conversation = await self._require(ctx, conversation_id, for_update=True)
         streaming = await self._messages.streaming(conversation.id)
+        if self._memories is not None:
+            # Memories confirmed from this conversation follow the retention rule.
+            await self._memories.on_conversation_deleted(ctx, conversation.id)
         await self._conversations.delete(conversation)
         self._audit.record(
             "conversation.deleted",
@@ -385,6 +416,12 @@ class ConversationService:
     ) -> StartedReply:
         docs, cols = await self._sources(conversation)
         turns = await self._messages.turns(conversation.id, before_sequence=history_before)
+
+        async def recall(
+            query: str, vector: Sequence[float] | None, model: str
+        ) -> MemoryContext | None:
+            return await self._recall_for(ctx, query, vector, model)
+
         prepared = await self._orchestrator.prepare(
             ctx,
             AnswerRequest(
@@ -393,8 +430,14 @@ class ConversationService:
                 collection_ids=cols,
                 history=turns,
                 allow_web_search=ctx.web_search_enabled,
+                recall=recall if self._recall is not None else None,
             ),
         )
+        memory = prepared.memory
+        if memory is not None and not memory.empty and has_context(prepared):
+            # Only when the model will see them: an answer with nothing to answer
+            # from is never generated, so it took nothing into account.
+            prepared.retrieval.warnings.append(_memory_notice(memory))
         now = utcnow()
         sequence = await self._messages.max_sequence(conversation.id)
         if user_message is not None:
@@ -436,6 +479,25 @@ class ConversationService:
             user_info, started.assistant_message, self._runner.run(prepared, started)
         )
 
+    async def _recall_for(
+        self,
+        ctx: WorkspaceContext,
+        query: str,
+        vector: Sequence[float] | None,
+        model: str,
+    ) -> MemoryContext | None:
+        """Saved knowledge and memories close in meaning to ``query``, reusing the
+        document search's vector when there is one. Never blocks answering."""
+        if self._recall is None:
+            return None
+        known = QueryVector(vector, model) if vector is not None else None
+        try:
+            async with self._session.begin_nested():
+                return await self._recall.recall(ctx, query, query=known)
+        except Exception:
+            logger.exception("recalling memories failed; answering without them")
+            return None
+
     async def _lock_for_reply(
         self, ctx: WorkspaceContext, conversation_id: uuid.UUID
     ) -> Conversation:
@@ -466,7 +528,10 @@ class ConversationService:
             created_by_user_id=ctx.user_id,
             completed_at=utcnow(),
         )
-        return await self._start(
+        previous = (
+            await self._capture.previous_answer(conversation) if self._capture is not None else None
+        )
+        started = await self._start(
             ctx,
             conversation,
             question=question,
@@ -474,6 +539,11 @@ class ConversationService:
             user_message=user_message,
             reply_to=user_message,
         )
+        if self._capture is not None:
+            # The answer is already generating in the background; this only adds
+            # suggestions for the member to accept or ignore, and never fails the send.
+            await self._capture.capture(ctx, conversation, user_message, previous)
+        return started
 
     async def regenerate(
         self, ctx: WorkspaceContext, conversation_id: uuid.UUID, message_id: uuid.UUID

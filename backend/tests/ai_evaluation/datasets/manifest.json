@@ -13,7 +13,8 @@
   "summarization": "summarization/cases.jsonl",
   "routing": "routing/cases.jsonl",
   "security": "security/cases.jsonl",
-  "personalized": "personalized/cases.jsonl"
+  "personalized": "personalized/cases.jsonl",
+  "learning": "learning/cases.jsonl"
  },
  "minimum_counts": {
   "rag": 20,
@@ -22,7 +23,8 @@
   "summarization": 12,
   "routing": 20,
   "security": 15,
-  "personalized": 10
+  "personalized": 10,
+  "learning": 15
  },
  "workspaces": "workspaces.json"
 }

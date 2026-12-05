@@ -19,7 +19,7 @@ from __future__ import annotations
 import logging
 import time
 import uuid
-from collections.abc import AsyncIterator, Sequence
+from collections.abc import AsyncIterator, Awaitable, Callable, Sequence
 from dataclasses import dataclass, field
 from datetime import UTC, date, datetime
 from typing import Any, Literal
@@ -49,6 +49,7 @@ from documind.domain.errors import (
 )
 from documind.domain.identity.permissions import Permission
 from documind.domain.identity.policies import WorkspaceContext
+from documind.domain.learning.recall import MemoryContext
 from documind.domain.processing.errors import (
     PermanentProcessingError,
     ProcessingError,
@@ -143,6 +144,9 @@ class GenerationOptions:
     trace_debug: bool = False
 
 
+RecallMemories = Callable[[str, Sequence[float] | None, str], Awaitable[MemoryContext | None]]
+
+
 @dataclass(frozen=True, slots=True)
 class AnswerRequest:
     question: str
@@ -151,6 +155,12 @@ class AnswerRequest:
     top_k: int | None = None
     history: Sequence[Turn] = ()
     allow_web_search: bool = False
+    #: Saved knowledge and memories chosen for this answer (ADR 0043), if any.
+    memory: MemoryContext | None = None
+    #: Recalls memories by meaning once the search query is known: called with the
+    #: (condensed) query, its embedding when retrieval made one, and the embedding
+    #: model. Its result replaces ``memory``.
+    recall: RecallMemories | None = None
 
 
 @dataclass(slots=True)
@@ -165,6 +175,7 @@ class PreparedAnswer:
     scope_documents: tuple[ScopedDocument, ...] = ()
     allow_web_search: bool = False
     used_web_search: bool = False
+    memory: MemoryContext | None = None
     plan: QueryPlan | None = None
     assembled: AssembledContext | None = None
     workspace_id: uuid.UUID | None = None
@@ -191,10 +202,16 @@ def _today() -> date:
     return datetime.now(UTC).date()
 
 
-def _has_context(prep: PreparedAnswer) -> bool:
+def has_context(prep: PreparedAnswer) -> bool:
     """Something for the model to answer from: passages, or (for questions about the
-    documents themselves, which match no passage) the list of documents."""
-    return bool(prep.context.sources) or (not prep.used_web_search and bool(prep.retrieval.library))
+    documents themselves, which match no passage) the list of documents, or saved
+    workspace knowledge relevant to the question. Personal memories alone are not:
+    they shape how to answer, not what."""
+    if prep.context.sources:
+        return True
+    if prep.used_web_search:
+        return False
+    return bool(prep.retrieval.library) or bool(prep.memory and prep.memory.workspace)
 
 
 class RAGOrchestrator:
@@ -242,6 +259,11 @@ class RAGOrchestrator:
             cover_all_documents=cover,
             plan=plan,
         )
+        memory = request.memory
+        if request.recall is not None:
+            # The same query and vector as the document search: memories are part
+            # of what the assistant knows, found by meaning like passages are.
+            memory = await request.recall(query, retrieval.query_vector, retrieval.embedding_model)
         assembled: AssembledContext | None = None
         if retrieval.lanes is not None:
             lanes = retrieval.lanes
@@ -283,6 +305,7 @@ class RAGOrchestrator:
             started=started,
             scope_documents=retrieval.scoped_documents,
             allow_web_search=request.allow_web_search,
+            memory=memory,
             plan=plan,
             assembled=assembled,
             workspace_id=ctx.workspace_id,
@@ -324,7 +347,9 @@ class RAGOrchestrator:
             warnings=tuple(prep.retrieval.warnings),
             model=model,
             prompt_version=(
-                self._prompts.web_version if prep.used_web_search else self._prompts.version
+                self._prompts.web_version
+                if prep.used_web_search
+                else self._prompts.version_for(prep.memory)
             ),
             retrieval_mode=prep.retrieval.mode,
             usage=AnswerUsage(
@@ -398,6 +423,7 @@ class RAGOrchestrator:
             scope_titles=tuple(d.title for d in prep.scope_documents),
             library=prep.retrieval.library,
             library_total=prep.retrieval.library_total,
+            memory=prep.memory,
         )
 
     def _can_web_fallback(self, prep: PreparedAnswer) -> bool:
@@ -448,7 +474,7 @@ class RAGOrchestrator:
         return True
 
     async def generate(self, prep: PreparedAnswer) -> RagAnswer:
-        if not _has_context(prep):
+        if not has_context(prep):
             if await self._apply_web_fallback(prep):
                 return await self._generate_once(prep)
             return self._finish(prep, "", model=None, usage=None)
@@ -458,7 +484,7 @@ class RAGOrchestrator:
         return result
 
     async def _generate_once(self, prep: PreparedAnswer) -> RagAnswer:
-        if not _has_context(prep):
+        if not has_context(prep):
             return self._finish(prep, "", model=None, usage=None)
         try:
             result = await self._llm.generate(
@@ -485,7 +511,7 @@ class RAGOrchestrator:
         is confirmed, generation stops and we retry once from the web — we do not
         wait for the rest of the unused document answer.
         """
-        if not _has_context(prep) and not await self._apply_web_fallback(prep):
+        if not has_context(prep) and not await self._apply_web_fallback(prep):
             final = self._finish(prep, "", model=None, usage=None)
             yield AnswerDelta(final.answer)
             yield AnswerCompleted(final)
@@ -513,7 +539,7 @@ class RAGOrchestrator:
     async def _stream_model(
         self, prep: PreparedAnswer, *, hold_insufficient: bool
     ) -> AsyncIterator[AnswerEvent]:
-        if not _has_context(prep):
+        if not has_context(prep):
             final = self._finish(prep, "", model=None, usage=None)
             yield AnswerDelta(final.answer)
             yield AnswerCompleted(final)

@@ -5431,3 +5431,99 @@ button.field-box--portal {
     gap: 2px;
   }
 }
+
+/* Conversational memory (ADR 0043): offers under the latest answer. */
+.memory-offers {
+  display: grid;
+  gap: 10px;
+  margin: 4px 0 8px;
+  max-width: 720px;
+}
+
+.memory-offer {
+  border: 1px solid color-mix(in srgb, var(--color-accent) 30%, transparent);
+  background: var(--color-accent-soft);
+  border-radius: 12px;
+  padding: 12px 14px;
+  margin: 0;
+  font-size: 0.92rem;
+}
+
+.memory-offer--done {
+  display: flex;
+  gap: 8px;
+  align-items: flex-start;
+  border-color: color-mix(in srgb, var(--color-ok) 40%, transparent);
+  background: var(--color-ok-bg);
+}
+
+.memory-offer--done > svg {
+  flex-shrink: 0;
+  margin-top: 2px;
+  color: var(--color-ok);
+}
+
+.memory-offer__title {
+  font-size: 0.92rem;
+  font-weight: 600;
+  margin: 0 0 4px;
+}
+
+.memory-offer__text {
+  margin: 0 0 6px;
+}
+
+.memory-offer__hint {
+  margin: 0 0 6px;
+  color: var(--color-text-muted);
+  font-size: 0.85rem;
+}
+
+.memory-offer__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.memory-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 10px;
+}
+
+.memory-item {
+  border: 1px solid var(--color-border);
+  border-radius: 10px;
+  padding: 12px 14px;
+  background: var(--color-surface);
+}
+
+.memory-item__text {
+  margin: 0 0 6px;
+}
+
+.memory-item__meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  color: var(--color-text-muted);
+  font-size: 0.83rem;
+}
+
+.memory-item__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.memory-history {
+  margin: 8px 0 0;
+  padding-left: 18px;
+  font-size: 0.85rem;
+  color: var(--color-text-muted);
+}

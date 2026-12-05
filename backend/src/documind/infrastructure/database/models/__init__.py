@@ -66,6 +66,13 @@ from documind.infrastructure.database.models.integrations import (
     SlackInstallation,
     SlackUserLink,
 )
+from documind.infrastructure.database.models.learning import (
+    LearningFeedback,
+    Memory,
+    MemoryRevision,
+    MemorySuggestion,
+    RegressionCase,
+)
 from documind.infrastructure.database.models.processing import (
     DocumentChunk,
     DocumentPage,
@@ -118,6 +125,10 @@ __all__ = [
     "InfrastructureProfile",
     "InfrastructureProfileVersion",
     "Invitation",
+    "LearningFeedback",
+    "Memory",
+    "MemoryRevision",
+    "MemorySuggestion",
     "Message",
     "MessageCitation",
     "MessageFeedback",
@@ -128,6 +139,7 @@ __all__ = [
     "PlanRecord",
     "ProcessingJob",
     "RefreshToken",
+    "RegressionCase",
     "Role",
     "SigningToken",
     "SlackInstallation",

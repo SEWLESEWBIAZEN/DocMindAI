@@ -33,6 +33,7 @@ const deadlines = () => import('../features/extraction/DeadlinesPage')
 const connectors = () => import('../features/connectors/ConnectorsPage')
 const integrations = () => import('../features/integrations/IntegrationsPage')
 const quality = () => import('../features/quality/AnswerQualityPage')
+const memory = () => import('../features/memory/MemoryPage')
 const account = () => import('../features/account/ConfirmEmailChangePage')
 const sign = () => import('../features/sign/pages')
 const signPortal = () => import('../features/sign/portal')
@@ -90,6 +91,7 @@ export const routes: RouteObject[] = [
           { path: 'profile', element: page(admin, 'ProfilePage') },
           { path: 'usage', element: page(admin, 'UsagePage') },
           { path: 'answer-quality', element: page(quality, 'AnswerQualityPage') },
+          { path: 'memory', element: page(memory, 'MemoryPage') },
           { path: 'ai-providers', element: page(aiProviders, 'AIProvidersPage') },
           { path: 'infrastructure', element: page(infrastructure, 'InfrastructurePage') },
           { path: 'billing', element: page(billing, 'BillingPage') },

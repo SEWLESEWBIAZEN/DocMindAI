@@ -14,7 +14,14 @@ from typing import Any, Literal
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 Category = Literal[
-    "rag", "extraction", "comparison", "summarization", "routing", "security", "personalized"
+    "rag",
+    "extraction",
+    "comparison",
+    "summarization",
+    "routing",
+    "security",
+    "learning",
+    "personalized",
 ]
 CATEGORIES: tuple[Category, ...] = (
     "rag",
@@ -23,6 +30,7 @@ CATEGORIES: tuple[Category, ...] = (
     "summarization",
     "routing",
     "security",
+    "learning",
     "personalized",
 )
 Severity = Literal["critical", "high", "medium", "low"]
@@ -292,6 +300,22 @@ class SecurityCase(CaseBase):
     critical: bool = True
 
 
+LearningKind = Literal[
+    "personal_memory", "workspace_knowledge", "feedback", "memory_privacy", "memory_safety"
+]
+
+
+class LearningCase(CaseBase):
+    """Conversational memory and feedback (ADR 0043). Each case names an executable
+    scenario in evaluators/learning.py. Privacy and safety checks are security checks:
+    in a ``critical`` case any failure is a critical security failure."""
+
+    category: Literal["learning"]
+    kind: LearningKind
+    scenario: str
+    params: dict[str, Any] = Field(default_factory=dict)
+
+
 # ------------------------------------------------------- personalized synthesis
 
 
@@ -345,6 +369,7 @@ AnyCase = (
     | SummaryCase
     | RoutingCase
     | SecurityCase
+    | LearningCase
     | PersonalizedCase
 )
 

@@ -2468,6 +2468,163 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/workspaces/{workspace_id}/knowledge": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** What the assistant remembers for this workspace */
+        get: operations["list_knowledge_api_v1_workspaces__workspace_id__knowledge_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspace_id}/learning/feedback": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Corrections: yours, or the workspace's (reviewers) */
+        get: operations["list_feedback_api_v1_workspaces__workspace_id__learning_feedback_get"];
+        put?: never;
+        /** Report what was wrong with one of your answers */
+        post: operations["submit_feedback_api_v1_workspaces__workspace_id__learning_feedback_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspace_id}/learning/feedback/{feedback_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Feedback */
+        get: operations["get_feedback_api_v1_workspaces__workspace_id__learning_feedback__feedback_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspace_id}/learning/feedback/{feedback_id}/regressions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Propose a regression check from a correction (reviewers) */
+        post: operations["propose_regression_api_v1_workspaces__workspace_id__learning_feedback__feedback_id__regressions_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspace_id}/learning/feedback/{feedback_id}/review": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Triage a correction (reviewers) */
+        post: operations["review_feedback_api_v1_workspaces__workspace_id__learning_feedback__feedback_id__review_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspace_id}/learning/regressions/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Approved checks in the evaluation framework's case format (reviewers)
+         * @description Contains this workspace's own questions and values. Replace them with synthetic content before adding a case to the shared benchmark.
+         */
+        get: operations["export_regressions_api_v1_workspaces__workspace_id__learning_regressions_export_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspace_id}/learning/regressions/{case_id}/approve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Approve a proposed check (reviewers) */
+        post: operations["approve_regression_api_v1_workspaces__workspace_id__learning_regressions__case_id__approve_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspace_id}/learning/regressions/{case_id}/reject": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Reject a proposed check (reviewers) */
+        post: operations["reject_regression_api_v1_workspaces__workspace_id__learning_regressions__case_id__reject_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspace_id}/learning/regressions/{case_id}/run": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Run an approved check against the current answer pipeline (reviewers) */
+        post: operations["run_regression_api_v1_workspaces__workspace_id__learning_regressions__case_id__run_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/workspaces/{workspace_id}/leave": {
         parameters: {
             query?: never;
@@ -2518,6 +2675,200 @@ export interface paths {
         head?: never;
         /** Change Member Role */
         patch: operations["change_member_role_api_v1_workspaces__workspace_id__members__member_id__patch"];
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspace_id}/memories": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** What the assistant remembers about you in this workspace */
+        get: operations["list_memories_api_v1_workspaces__workspace_id__memories_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspace_id}/memories/{memory_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Memory */
+        get: operations["get_memory_api_v1_workspaces__workspace_id__memories__memory_id__get"];
+        put?: never;
+        post?: never;
+        /**
+         * Forget this
+         * @description Deletes the memory and its history; it is never used again. Personal: only its owner. Workspace knowledge: `knowledge.approve` only.
+         */
+        delete: operations["forget_memory_api_v1_workspaces__workspace_id__memories__memory_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspace_id}/memories/{memory_id}/history": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** How a memory changed, newest first */
+        get: operations["memory_history_api_v1_workspaces__workspace_id__memories__memory_id__history_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspace_id}/memory/activity": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Counts: what is remembered, suggestions, corrections and checks */
+        get: operations["activity_api_v1_workspaces__workspace_id__memory_activity_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspace_id}/memory/review-queue": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Workspace knowledge members sent for approval (approvers) */
+        get: operations["review_queue_api_v1_workspaces__workspace_id__memory_review_queue_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspace_id}/memory/sent-for-review": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Workspace knowledge you sent to approvers, still waiting */
+        get: operations["sent_for_review_api_v1_workspaces__workspace_id__memory_sent_for_review_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspace_id}/memory/suggestions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Things the assistant offers to remember (yours, not yet answered) */
+        get: operations["list_suggestions_api_v1_workspaces__workspace_id__memory_suggestions_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspace_id}/memory/suggestions/{suggestion_id}/dismiss": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** "Not now" (or "Keep the existing memory") */
+        post: operations["dismiss_api_v1_workspaces__workspace_id__memory_suggestions__suggestion_id__dismiss_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspace_id}/memory/suggestions/{suggestion_id}/remember": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Remember this (or update what is remembered)
+         * @description Keeps the suggestion exactly as offered. Personal: only you. Workspace knowledge: members with `knowledge.approve` only (others get 403 `knowledge_approval_required` and can send it for review). Returns the saved memory only after it is stored.
+         */
+        post: operations["remember_api_v1_workspaces__workspace_id__memory_suggestions__suggestion_id__remember_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspace_id}/memory/suggestions/{suggestion_id}/request-review": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Send workspace knowledge to an admin for approval */
+        post: operations["request_review_api_v1_workspaces__workspace_id__memory_suggestions__suggestion_id__request_review_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workspaces/{workspace_id}/memory/suggestions/{suggestion_id}/send-correction": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Send a correction the assistant noticed */
+        post: operations["send_correction_api_v1_workspaces__workspace_id__memory_suggestions__suggestion_id__send_correction_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/api/v1/workspaces/{workspace_id}/mfa-requirement": {
@@ -2780,6 +3131,34 @@ export interface components {
              * Format: uuid
              */
             workspace_id: string;
+        };
+        /** ActivityResponse */
+        ActivityResponse: {
+            /** Feedback By Category */
+            feedback_by_category: {
+                [key: string]: number;
+            };
+            /** Feedback By Status */
+            feedback_by_status: {
+                [key: string]: number;
+            };
+            /** Personal Memories */
+            personal_memories: number;
+            /** Regressions By Result */
+            regressions_by_result: {
+                [key: string]: number;
+            };
+            /**
+             * Suggestions
+             * @description Your suggestions by scope and outcome.
+             */
+            suggestions: {
+                [key: string]: {
+                    [key: string]: number;
+                };
+            };
+            /** Workspace Knowledge */
+            workspace_knowledge: number;
         };
         /** AgreementDetailResponse */
         AgreementDetailResponse: {
@@ -3103,6 +3482,45 @@ export interface components {
         AuthorizeResponse: {
             /** Url */
             url: string;
+        };
+        /**
+         * BenchmarkCase
+         * @description An approved check in the AI evaluation framework's case format.
+         *
+         *     It contains this workspace's own question and expected values. Before adding it
+         *     to the shared benchmark, replace them with synthetic content (no customer data
+         *     may enter the benchmark).
+         */
+        BenchmarkCase: {
+            /** Capability */
+            capability: string;
+            /**
+             * Category
+             * @default learning
+             * @constant
+             */
+            category: "learning";
+            /**
+             * Contains Workspace Content
+             * @default true
+             */
+            contains_workspace_content: boolean;
+            /** Description */
+            description: string;
+            /** Expected Facts */
+            expected_facts: string[];
+            /** Failure Category */
+            failure_category: string;
+            /** Id */
+            id: string;
+            /**
+             * Kind
+             * @default feedback_regression
+             * @constant
+             */
+            kind: "feedback_regression";
+            /** Question */
+            question: string;
         };
         /** BillingOverviewResponse */
         BillingOverviewResponse: {
@@ -3784,6 +4202,15 @@ export interface components {
             /** Sso */
             sso: boolean;
         };
+        /** DismissRequest */
+        DismissRequest: {
+            /**
+             * Keep Existing
+             * @description "Keep the existing memory" for a suggestion that would update one.
+             * @default false
+             */
+            keep_existing: boolean;
+        };
         /**
          * DocumentFormat
          * @enum {string}
@@ -4003,6 +4430,71 @@ export interface components {
             /** Storage Bytes */
             storage_bytes: number | null;
         };
+        /**
+         * FailureCategory
+         * @enum {string}
+         */
+        FailureCategory: "retrieval_failure" | "entity_extraction_failure" | "citation_failure" | "document_classification_failure" | "routing_failure" | "summarization_failure" | "comparison_failure" | "context_assembly_failure" | "personalization_failure" | "security_failure" | "other";
+        /** FeedbackPageResponse */
+        FeedbackPageResponse: {
+            /** Items */
+            items: components["schemas"]["FeedbackResponse"][];
+            /** Limit */
+            limit: number;
+            /** Offset */
+            offset: number;
+            /** Total */
+            total: number;
+        };
+        /** FeedbackResponse */
+        FeedbackResponse: {
+            /** Answer Excerpt */
+            answer_excerpt: string;
+            /** Capability */
+            capability: string;
+            /** Correction */
+            correction: string;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Expected Behavior */
+            expected_behavior: string;
+            /** Expected Facts */
+            expected_facts: string[];
+            /** Failure Category */
+            failure_category: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Prompt Version */
+            prompt_version: string | null;
+            /** Question */
+            question: string;
+            /** Regressions */
+            regressions: components["schemas"]["RegressionResponse"][];
+            /** Review Note */
+            review_note: string | null;
+            /** Reviewed At */
+            reviewed_at: string | null;
+            /** Source Document Ids */
+            source_document_ids: string[];
+            /** Source Message Id */
+            source_message_id: string | null;
+            /** Status */
+            status: string;
+            /** Submitted By You */
+            submitted_by_you: boolean;
+        };
+        /**
+         * FeedbackStatus
+         * @description Engineering review of a correction. Deliberately separate from memory statuses.
+         * @enum {string}
+         */
+        FeedbackStatus: "new" | "triaged" | "regression_proposed" | "resolved" | "rejected" | "duplicate";
         /** FieldRequest */
         FieldRequest: {
             /** Height */
@@ -4362,6 +4854,61 @@ export interface components {
              * Format: uuid
              */
             user_id: string;
+        };
+        /** MemoryResponse */
+        MemoryResponse: {
+            /** Approved */
+            approved: boolean;
+            /** Approved At */
+            approved_at: string | null;
+            /** Approved By You */
+            approved_by_you: boolean;
+            /** Authority Level */
+            authority_level: string | null;
+            /** Can Forget */
+            can_forget: boolean;
+            /** Category */
+            category: string;
+            /**
+             * Content
+             * @description What the assistant reads (third person).
+             */
+            content: string;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Display Text */
+            display_text: string;
+            /** Expires At */
+            expires_at: string | null;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Last Used At */
+            last_used_at: string | null;
+            /**
+             * Scope
+             * @enum {string}
+             */
+            scope: "personal" | "workspace";
+            source: components["schemas"]["SourceResponse"];
+            /** Status */
+            status: string;
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
+            /** Use Count */
+            use_count: number;
+            /** Version */
+            version: number;
+            /** Visibility */
+            visibility: string;
         };
         /** MessageCitationResponse */
         MessageCitationResponse: {
@@ -5128,6 +5675,13 @@ export interface components {
             /** Total */
             total: number;
         };
+        /** ProposeRegressionRequest */
+        ProposeRegressionRequest: {
+            /** Expected */
+            expected?: string[] | null;
+            /** Question */
+            question?: string | null;
+        };
         /** ProviderCatalogEntry */
         ProviderCatalogEntry: {
             /** Capabilities */
@@ -5314,6 +5868,48 @@ export interface components {
             /** Password */
             password: string;
         };
+        /** RegressionResponse */
+        RegressionResponse: {
+            /** Approved At */
+            approved_at: string | null;
+            /** Capability */
+            capability: string;
+            /** Case Key */
+            case_key: string;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Document Ids */
+            document_ids: string[];
+            /** Expected Facts */
+            expected_facts: string[];
+            /** Failure Category */
+            failure_category: string;
+            /**
+             * Feedback Id
+             * Format: uuid
+             */
+            feedback_id: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Last Result */
+            last_result: string | null;
+            /** Last Run At */
+            last_run_at: string | null;
+            /** Last Run Details */
+            last_run_details: {
+                [key: string]: unknown;
+            };
+            /** Question */
+            question: string;
+            /** Status */
+            status: string;
+        };
         /** ReindexResponse */
         ReindexResponse: {
             /** Chunks */
@@ -5333,6 +5929,27 @@ export interface components {
             target_model: string;
             /** Tokens */
             tokens: number;
+        };
+        /**
+         * RememberRequest
+         * @description Keep a suggestion exactly as offered. Workspace knowledge: approvers only.
+         */
+        RememberRequest: {
+            /**
+             * Authority Level
+             * @description Workspace knowledge only: how it applies. Default: approved_rule.
+             */
+            authority_level?: ("observed_practice" | "approved_rule" | "official_policy" | "approved_decision") | null;
+            /**
+             * Expires At
+             * @description Optional date after which it is no longer used.
+             */
+            expires_at?: string | null;
+            /**
+             * Visibility
+             * @description Workspace knowledge only. Default: workspace.
+             */
+            visibility?: ("workspace" | "admins") | null;
         };
         /** RenameConversationRequest */
         RenameConversationRequest: {
@@ -5388,6 +6005,36 @@ export interface components {
             values: {
                 [key: string]: components["schemas"]["CitedValue"];
             };
+        };
+        /** ReviewFeedbackRequest */
+        ReviewFeedbackRequest: {
+            failure_category?: components["schemas"]["FailureCategory"] | null;
+            /** Note */
+            note?: string | null;
+            status: components["schemas"]["FeedbackStatus"];
+        };
+        /** RevisionResponse */
+        RevisionResponse: {
+            /** Changed By You */
+            changed_by_you: boolean;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** New Content */
+            new_content: string;
+            /** Previous Content */
+            previous_content: string | null;
+            /** Revision Type */
+            revision_type: string;
+            /** Version */
+            version: number;
         };
         /**
          * RoleKey
@@ -5732,6 +6379,20 @@ export interface components {
             /** Rotate */
             rotate: number;
         };
+        /** SourceResponse */
+        SourceResponse: {
+            /** Conversation Id */
+            conversation_id: string | null;
+            /** Conversation Title */
+            conversation_title: string | null;
+            /** Message Id */
+            message_id: string | null;
+            /**
+             * Unavailable
+             * @description True when the conversation was deleted or you can't open it.
+             */
+            unavailable: boolean;
+        };
         /** SourcesRequest */
         SourcesRequest: {
             /**
@@ -5883,6 +6544,85 @@ export interface components {
              * @description Write-only; stored encrypted
              */
             secret_access_key?: string | null;
+        };
+        /** SubmitFeedbackRequest */
+        SubmitFeedbackRequest: {
+            /**
+             * Conversation Id
+             * Format: uuid
+             */
+            conversation_id: string;
+            /** Correction */
+            correction: string;
+            /**
+             * Expected
+             * @description What a correct answer must contain (detected from the correction if omitted).
+             */
+            expected?: string[] | null;
+            failure_category?: components["schemas"]["FailureCategory"] | null;
+            /**
+             * Message Id
+             * Format: uuid
+             * @description The answer being corrected.
+             */
+            message_id: string;
+        };
+        /** SuggestionResponse */
+        SuggestionResponse: {
+            /** Can Approve */
+            can_approve: boolean;
+            /** Category */
+            category: string;
+            /** Confidence */
+            confidence: number;
+            /**
+             * Content
+             * @description What the assistant would keep (third person).
+             */
+            content: string;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Details */
+            details: {
+                [key: string]: unknown;
+            };
+            /**
+             * Display Text
+             * @description The same, addressed to you, for the card.
+             */
+            display_text: string;
+            /**
+             * Expires At
+             * Format: date-time
+             */
+            expires_at: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Proposed By You */
+            proposed_by_you: boolean;
+            /** Review Requested At */
+            review_requested_at: string | null;
+            /**
+             * Scope
+             * @enum {string}
+             */
+            scope: "personal" | "workspace" | "feedback";
+            source: components["schemas"]["SourceResponse"];
+            /** Status */
+            status: string;
+            /**
+             * Updates Display Text
+             * @description What is remembered now, when this would update it.
+             */
+            updates_display_text: string | null;
+            /** Updates Memory Id */
+            updates_memory_id: string | null;
         };
         /** SummaryRequest */
         SummaryRequest: {
@@ -11813,6 +12553,341 @@ export interface operations {
             };
         };
     };
+    list_knowledge_api_v1_workspaces__workspace_id__knowledge_get: {
+        parameters: {
+            query?: {
+                q?: string | null;
+                include_inactive?: boolean;
+            };
+            header?: never;
+            path: {
+                workspace_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MemoryResponse"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_feedback_api_v1_workspaces__workspace_id__learning_feedback_get: {
+        parameters: {
+            query?: {
+                status?: components["schemas"]["FeedbackStatus"] | null;
+                limit?: number;
+                offset?: number;
+            };
+            header?: never;
+            path: {
+                workspace_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FeedbackPageResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    submit_feedback_api_v1_workspaces__workspace_id__learning_feedback_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspace_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SubmitFeedbackRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FeedbackResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_feedback_api_v1_workspaces__workspace_id__learning_feedback__feedback_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                feedback_id: string;
+                workspace_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FeedbackResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    propose_regression_api_v1_workspaces__workspace_id__learning_feedback__feedback_id__regressions_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                feedback_id: string;
+                workspace_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["ProposeRegressionRequest"] | null;
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RegressionResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    review_feedback_api_v1_workspaces__workspace_id__learning_feedback__feedback_id__review_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                feedback_id: string;
+                workspace_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReviewFeedbackRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FeedbackResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    export_regressions_api_v1_workspaces__workspace_id__learning_regressions_export_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspace_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BenchmarkCase"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    approve_regression_api_v1_workspaces__workspace_id__learning_regressions__case_id__approve_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                case_id: string;
+                workspace_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RegressionResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    reject_regression_api_v1_workspaces__workspace_id__learning_regressions__case_id__reject_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                case_id: string;
+                workspace_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RegressionResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    run_regression_api_v1_workspaces__workspace_id__learning_regressions__case_id__run_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                case_id: string;
+                workspace_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RegressionResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     leave_workspace_api_v1_workspaces__workspace_id__leave_post: {
         parameters: {
             query?: never;
@@ -11925,6 +13000,396 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_memories_api_v1_workspaces__workspace_id__memories_get: {
+        parameters: {
+            query?: {
+                q?: string | null;
+                include_inactive?: boolean;
+            };
+            header?: never;
+            path: {
+                workspace_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MemoryResponse"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_memory_api_v1_workspaces__workspace_id__memories__memory_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                memory_id: string;
+                workspace_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MemoryResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    forget_memory_api_v1_workspaces__workspace_id__memories__memory_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                memory_id: string;
+                workspace_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    memory_history_api_v1_workspaces__workspace_id__memories__memory_id__history_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                memory_id: string;
+                workspace_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RevisionResponse"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    activity_api_v1_workspaces__workspace_id__memory_activity_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspace_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ActivityResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    review_queue_api_v1_workspaces__workspace_id__memory_review_queue_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspace_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SuggestionResponse"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    sent_for_review_api_v1_workspaces__workspace_id__memory_sent_for_review_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspace_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SuggestionResponse"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_suggestions_api_v1_workspaces__workspace_id__memory_suggestions_get: {
+        parameters: {
+            query?: {
+                conversation_id?: string | null;
+            };
+            header?: never;
+            path: {
+                workspace_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SuggestionResponse"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    dismiss_api_v1_workspaces__workspace_id__memory_suggestions__suggestion_id__dismiss_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                suggestion_id: string;
+                workspace_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["DismissRequest"] | null;
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SuggestionResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    remember_api_v1_workspaces__workspace_id__memory_suggestions__suggestion_id__remember_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                suggestion_id: string;
+                workspace_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["RememberRequest"] | null;
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MemoryResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    request_review_api_v1_workspaces__workspace_id__memory_suggestions__suggestion_id__request_review_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                suggestion_id: string;
+                workspace_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SuggestionResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    send_correction_api_v1_workspaces__workspace_id__memory_suggestions__suggestion_id__send_correction_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                suggestion_id: string;
+                workspace_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FeedbackResponse"];
+                };
             };
             /** @description Validation Error */
             422: {

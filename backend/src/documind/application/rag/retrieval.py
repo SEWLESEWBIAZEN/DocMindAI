@@ -103,6 +103,9 @@ class RetrievalResult:
     #: Newest documents in scope, with upload dates ("which did I upload last?").
     library: tuple[LibraryDocument, ...] = ()
     library_total: int = 0
+    #: The query's embedding, so memories can be recalled by the same meaning
+    #: without embedding the question twice. None when nothing was in scope.
+    query_vector: tuple[float, ...] | None = None
     #: ADR 0042: for questions that need the asker's profile and supporting material,
     #: the passages of each category (``chunks`` is their concatenation).
     lanes: KnowledgeLanes | None = None
@@ -277,6 +280,7 @@ class RetrievalService:
             scoped,
             tuple(library),
             library_total,
+            query_vector=tuple(batch.vectors[0]),
         )
 
     async def _cover_documents(
@@ -480,5 +484,6 @@ class RetrievalService:
             (),
             tuple(library),
             library_total,
-            lanes,
+            query_vector=tuple(vector),
+            lanes=lanes,
         )
