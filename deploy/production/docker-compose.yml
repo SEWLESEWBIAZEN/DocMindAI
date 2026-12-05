@@ -13,6 +13,9 @@ x-app: &app
   build:
     context: ../../backend
     target: runtime
+    # The product guide, indexed as platform knowledge (ADR 0044).
+    additional_contexts:
+      product-guide: ../../docs/product-guide
   env_file: ${DOCUMIND_ENV_FILE:-.env}
   environment: &app-env
     ENVIRONMENT: production
@@ -79,7 +82,9 @@ services:
 
   migrate:
     <<: *app
-    command: ["sh", "-c", "alembic upgrade head && documind-manage bootstrap-storage && documind-manage dataplanes migrate"]
+    # Indexing the product guide (ADR 0044) is best effort: a failure is logged and
+    # the deployment goes on; `documind-manage platform-knowledge status` shows it.
+    command: ["sh", "-c", "alembic upgrade head && documind-manage bootstrap-storage && documind-manage dataplanes migrate && { documind-manage platform-knowledge ingest || echo 'WARNING: platform knowledge ingestion did not complete; run: documind-manage platform-knowledge status'; }"]
     restart: "no"
     healthcheck:
       disable: true

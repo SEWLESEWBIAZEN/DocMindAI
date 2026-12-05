@@ -30,3 +30,10 @@ export function sourceHref(
   if (citation.excerpt) params.set('q', citation.excerpt.slice(0, 300))
   return `${base}/documents/${citation.document_id}?${params.toString()}`
 }
+
+/** Sources about DocuMind itself (ADR 0044): never a workspace document, so never a link. */
+export function platformSourceNote(citation: { source_kind?: string | null }): string | null {
+  if (citation.source_kind === 'product_guide') return "From DocuMind's product guide."
+  if (citation.source_kind === 'plan_catalog') return "From DocuMind's plan catalog."
+  return null
+}

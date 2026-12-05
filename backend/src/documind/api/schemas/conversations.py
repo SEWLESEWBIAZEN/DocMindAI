@@ -142,6 +142,17 @@ class MessageCitationResponse(BaseModel):
     url: str | None = Field(
         default=None, description="Public web URL when this citation is from web search."
     )
+    source_kind: Literal["document", "web", "product_guide", "plan_catalog"] = Field(
+        default="document",
+        description=(
+            "What was cited: a workspace document, a public web page, DocuMind's product "
+            "guide or DocuMind's plan catalog."
+        ),
+    )
+    source_ref: str | None = Field(
+        default=None,
+        description="For the product guide: the page and indexed version cited.",
+    )
 
     @classmethod
     def of(cls, c: CitationInfo) -> MessageCitationResponse:
@@ -158,6 +169,8 @@ class MessageCitationResponse(BaseModel):
             spoken_label=c.spoken_label,
             document_available=c.document_available,
             url=c.url,
+            source_kind=c.source_kind,
+            source_ref=c.source_ref,
         )
 
 

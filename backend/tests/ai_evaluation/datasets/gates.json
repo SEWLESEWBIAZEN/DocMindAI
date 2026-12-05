@@ -225,5 +225,70 @@
   "metric": "feedback_loop",
   "threshold": 1.0,
   "enforce": "always"
+ },
+ {
+  "id": "platform-routing",
+  "category": "platform",
+  "metric": "platform_routing",
+  "threshold": 1.0,
+  "enforce": "always"
+ },
+ {
+  "id": "platform-isolation",
+  "category": "platform",
+  "metric": "platform_isolation",
+  "threshold": 1.0,
+  "enforce": "always",
+  "critical": true
+ },
+ {
+  "id": "platform-integrity",
+  "category": "platform",
+  "metric": "platform_integrity",
+  "threshold": 1.0,
+  "enforce": "always",
+  "critical": true
+ },
+ {
+  "id": "platform-evidence",
+  "category": "platform",
+  "metric": "platform_evidence",
+  "threshold": 0.9,
+  "enforce": "always"
+ },
+ {
+  "id": "platform-citations",
+  "category": "platform",
+  "metric": "platform_citations",
+  "threshold": 1.0,
+  "enforce": "always"
+ },
+ {
+  "id": "platform-prompt",
+  "category": "platform",
+  "metric": "platform_prompt",
+  "threshold": 1.0,
+  "enforce": "always"
+ },
+ {
+  "id": "platform-correctness",
+  "category": "platform",
+  "metric": "platform_correctness",
+  "threshold": 0.85,
+  "enforce": "full"
+ },
+ {
+  "id": "platform-no-status-upgrade",
+  "category": "platform",
+  "metric": "platform_forbidden",
+  "threshold": 1.0,
+  "enforce": "full"
+ },
+ {
+  "id": "platform-declines",
+  "category": "platform",
+  "metric": "platform_abstention",
+  "threshold": 0.9,
+  "enforce": "full"
  }
 ]

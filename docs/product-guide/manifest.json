@@ -1,0 +1,16 @@
+{
+  "version": 1,
+  "description": "Pages indexed as DocuMind platform knowledge (ADR 0044). README.md is for maintainers and is not indexed.",
+  "documents": [
+    {"path": "overview.md"},
+    {"path": "capabilities.md"},
+    {"path": "getting-started.md"},
+    {"path": "document-management.md"},
+    {"path": "document-intelligence.md"},
+    {"path": "document-signing.md"},
+    {"path": "integrations.md"},
+    {"path": "security-and-administration.md"},
+    {"path": "limitations.md"},
+    {"path": "faq.md"}
+  ]
+}

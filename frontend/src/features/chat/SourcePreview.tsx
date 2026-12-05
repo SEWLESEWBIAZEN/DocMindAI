@@ -7,7 +7,7 @@ import type { Citation } from '../../lib/api/types'
 import { useWorkspace } from '../../lib/workspace/WorkspaceContext'
 import { allPages, documentKeys } from '../documents/api'
 import { findExcerpt } from '../documents/highlight'
-import { sourceHref } from './citations'
+import { platformSourceNote, sourceHref } from './citations'
 
 /**
  * The cited page beside the answer, with the cited passage highlighted. Moves page by
@@ -16,10 +16,13 @@ import { sourceHref } from './citations'
 export function SourcePreview({ citation, onClose }: { citation: Citation; onClose: () => void }) {
   const { workspace, base } = useWorkspace()
   const documentId = citation.document_id ?? ''
+  // DocuMind's own guide and plan catalog aren't workspace documents (ADR 0044).
+  const platformNote = platformSourceNote(citation)
+  const available = citation.document_available && !platformNote
   const pages = useQuery({
     queryKey: documentKeys.pages(workspace.id, documentId),
     queryFn: () => allPages(workspace.id, documentId),
-    enabled: Boolean(documentId) && citation.document_available,
+    enabled: Boolean(documentId) && available,
   })
   const list = pages.data ?? []
   const citedIndex = Math.max(
@@ -33,7 +36,7 @@ export function SourcePreview({ citation, onClose }: { citation: Citation; onClo
   const page = list[index]
   const numbered = list.some((p) => p.page_number !== null)
   const range = page && index === citedIndex ? findExcerpt(page.text, citation.excerpt) : null
-  const href = citation.document_available ? sourceHref(base, citation) : null
+  const href = available ? sourceHref(base, citation) : null
 
   return (
     <section className="source-preview" aria-label="Source preview">
@@ -51,7 +54,9 @@ export function SourcePreview({ citation, onClose }: { citation: Citation; onClo
         </div>
       </div>
       <div className="source-preview__page" tabIndex={0} aria-label="Page text">
-        {!citation.document_available ? (
+        {platformNote ? (
+          <p className="muted">{platformNote} The quoted passage was:</p>
+        ) : !citation.document_available ? (
           <p className="muted">This document is no longer available. The quoted passage was:</p>
         ) : pages.isLoading ? (
           <Loading label="Loading page" lines={8} />
@@ -73,7 +78,7 @@ export function SourcePreview({ citation, onClose }: { citation: Citation; onClo
             </p>
           </div>
         ) : null}
-        {!citation.document_available && <blockquote className="source-preview__quote">{citation.excerpt}</blockquote>}
+        {!available && <blockquote className="source-preview__quote">{citation.excerpt}</blockquote>}
       </div>
       <footer className="source-preview__footer">
         {list.length > 1 && (

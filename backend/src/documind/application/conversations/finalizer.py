@@ -93,6 +93,8 @@ class ReplyFinalizer:
                     spoken_label=c.spoken_label[:400],
                     # Only set when present so INSERT omits deferred ``url`` before dp0007.
                     **({"url": c.url[:2000]} if c.url else {}),
+                    source_kind=c.source_kind,
+                    source_ref=c.source_ref[:300] if c.source_ref else None,
                 )
                 for c in result.citations
             ]

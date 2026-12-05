@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import logging
 import uuid
 from collections.abc import Sequence
 from dataclasses import dataclass, field, replace
@@ -31,6 +32,8 @@ MAX_QUERY_CHARS = 2000
 LIBRARY_LIMIT = 20
 
 RetrievalMode = Literal["vector", "hybrid"]
+
+logger = logging.getLogger(__name__)
 
 
 @dataclass(frozen=True, slots=True)
@@ -280,6 +283,34 @@ class RetrievalService:
             scoped,
             tuple(library),
             library_total,
+            query_vector=tuple(batch.vectors[0]),
+        )
+
+    async def embed_query(self, query: str) -> RetrievalResult:
+        """No document search, only the query's embedding (ADR 0044): for questions
+        about DocuMind itself, whose answer must not come from the workspace's
+        documents. The vector finds platform knowledge (and memories, when asked)
+        by meaning. If the embedder fails, the result has no vector and platform
+        knowledge falls back to keyword search rather than failing the question."""
+        query = " ".join(query.split())
+        if not query:
+            raise ValidationFailedError("Enter a question or search terms.", code="empty_query")
+        if len(query) > MAX_QUERY_CHARS:
+            raise ValidationFailedError(
+                f"Queries are limited to {MAX_QUERY_CHARS} characters.", code="query_too_long"
+            )
+        mode: RetrievalMode = "hybrid" if self._options.hybrid else "vector"
+        try:
+            batch = await self._embedder.embed([query])
+        except ProcessingError as exc:
+            logger.warning("query embedding failed; keyword search only: %s", exc.code)
+            return RetrievalResult([], [], mode, self._embedder.model, 0)
+        return RetrievalResult(
+            [],
+            [],
+            mode,
+            self._embedder.model,
+            batch.input_tokens,
             query_vector=tuple(batch.vectors[0]),
         )
 

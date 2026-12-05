@@ -20,7 +20,7 @@ import logging
 import time
 import uuid
 from collections.abc import AsyncIterator, Awaitable, Callable, Sequence
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import UTC, date, datetime
 from typing import Any, Literal
 
@@ -32,6 +32,7 @@ from documind.application.ports import (
     WebSearchProvider,
 )
 from documind.application.rag.condense import QueryCondenser
+from documind.application.rag.platform import PlatformKnowledgeSource, PlatformRetrieval
 from documind.application.rag.prompting import PromptManager, select_history
 from documind.application.rag.retrieval import (
     RetrievalMode,
@@ -64,6 +65,7 @@ from documind.domain.rag.assembly import (
     assemble_context,
 )
 from documind.domain.rag.citations import (
+    markers_in,
     resolve_citations,
     split_insufficient,
     strip_markers,
@@ -72,10 +74,19 @@ from documind.domain.rag.citations import (
 from documind.domain.rag.context import build_context
 from documind.domain.rag.coverage import wants_document_coverage
 from documind.domain.rag.intent import QueryPlan, analyze_query, user_statements
-from documind.domain.rag.models import BuiltContext, Citation, ContextSource, Turn
+from documind.domain.rag.models import (
+    BuiltContext,
+    Citation,
+    ContextSource,
+    KnowledgeDomain,
+    RetrievedChunk,
+    SourceKind,
+    Turn,
+)
 from documind.domain.rag.prompts import (
     INSUFFICIENT_CONTEXT_ANSWER,
     INSUFFICIENT_CONTEXT_SENTINEL,
+    PLATFORM_NOT_COVERED_ANSWER,
     PROFILE_MISSING_ANSWER,
 )
 from documind.infrastructure.database.repositories.visibility import viewer_of
@@ -84,6 +95,9 @@ logger = logging.getLogger(__name__)
 #: Structured per-answer trace (ADR 0042): ids, scores and decisions, never document text
 #: (unless RAG_TRACE_DEBUG, refused in production).
 trace_logger = logging.getLogger("documind.rag.trace")
+
+#: ADR 0044: a cited guide passage left the active guide while the answer was written.
+PLATFORM_CHANGED_WARNING = "platform_knowledge_changed"
 
 AnswerStatus = Literal["grounded", "insufficient_context", "web_grounded"]
 
@@ -113,6 +127,8 @@ class RagAnswer:
     intent: str = "document_content_qa"
     #: Citations removed because the cited passage shares nothing with the claim.
     unsupported_citations: int = 0
+    #: ADR 0044: the knowledge domains this question was routed to.
+    domains: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True, slots=True)
@@ -179,6 +195,11 @@ class PreparedAnswer:
     plan: QueryPlan | None = None
     assembled: AssembledContext | None = None
     workspace_id: uuid.UUID | None = None
+    #: ADR 0044: how platform knowledge was searched, when it was.
+    platform: PlatformRetrieval | None = None
+    #: Source numbers of guide passages no longer in the active guide when the answer
+    #: finished (the page was re-indexed or retired meanwhile): not citable.
+    withdrawn: frozenset[int] = frozenset()
 
 
 def _without_sentinel(text: str) -> str:
@@ -223,6 +244,7 @@ class RAGOrchestrator:
         prompts: PromptManager | None = None,
         condenser: QueryCondenser | None = None,
         web_search: WebSearchProvider | None = None,
+        platform: PlatformKnowledgeSource | None = None,
     ) -> None:
         self._retrieval = retrieval
         self._llm = llm
@@ -232,6 +254,7 @@ class RAGOrchestrator:
             llm, enabled=True, temperature=options.temperature
         )
         self._web = web_search
+        self._platform = platform
 
     @property
     def prompt_version(self) -> str:
@@ -250,20 +273,38 @@ class RAGOrchestrator:
         query = condensed.query if condensed else question
         cover = wants_document_coverage(question)
         plan = analyze_query(question, history)
-        retrieval = await self._retrieval.retrieve(
-            ctx,
-            query,
-            top_k=request.top_k,
-            document_ids=request.document_ids,
-            collection_ids=request.collection_ids,
-            cover_all_documents=cover,
-            plan=plan,
-        )
+        # ADR 0044: the plan decides which knowledge domains are searched, before any
+        # search runs. A question about DocuMind itself never searches the customer's
+        # documents (they are not evidence about the product), and a question about
+        # the customer's documents never searches DocuMind's guide.
+        if plan.searches(KnowledgeDomain.USER_DOCUMENTS):
+            retrieval = await self._retrieval.retrieve(
+                ctx,
+                query,
+                top_k=request.top_k,
+                document_ids=request.document_ids,
+                collection_ids=request.collection_ids,
+                cover_all_documents=cover,
+                plan=plan,
+            )
+        else:
+            retrieval = await self._retrieval.embed_query(query)
+        platform: PlatformRetrieval | None = None
+        if plan.platform:
+            platform = await self._search_platform(ctx, query, retrieval, plan)
         memory = request.memory
-        if request.recall is not None:
+        wants_memory = plan.searches(KnowledgeDomain.ORGANIZATION_KNOWLEDGE) or plan.searches(
+            KnowledgeDomain.PERSONAL_MEMORY
+        )
+        if not wants_memory:
+            memory = None
+        elif request.recall is not None:
             # The same query and vector as the document search: memories are part
             # of what the assistant knows, found by meaning like passages are.
             memory = await request.recall(query, retrieval.query_vector, retrieval.embedding_model)
+        if memory is not None and not plan.searches(KnowledgeDomain.PERSONAL_MEMORY):
+            memory = replace(memory, personal=())
+        platform_chunks = list(platform.chunks) if platform else []
         assembled: AssembledContext | None = None
         if retrieval.lanes is not None:
             lanes = retrieval.lanes
@@ -271,7 +312,7 @@ class RAGOrchestrator:
                 AssemblyInput(
                     profile=lanes.profile_chunks,
                     reference=lanes.reference_chunks,
-                    other=lanes.other_chunks,
+                    other=(*lanes.other_chunks, *platform_chunks),
                     statements=user_statements(question, history),
                     profile_status=lanes.profile.status,
                     profile_titles=lanes.profile.titles,
@@ -290,8 +331,11 @@ class RAGOrchestrator:
             context = assembled.context
         else:
             cover_ids = [d.id for d in retrieval.scoped_documents] or None
+            # Mixed questions keep the customer's passages first; their order (and
+            # any coverage of every document) is unchanged by the guide's.
+            chunks: list[RetrievedChunk] = [*retrieval.chunks, *platform_chunks]
             context = build_context(
-                retrieval.chunks,
+                chunks,
                 max_tokens=self._options.context_max_tokens,
                 cover_document_ids=cover_ids,
             )
@@ -309,7 +353,39 @@ class RAGOrchestrator:
             plan=plan,
             assembled=assembled,
             workspace_id=ctx.workspace_id,
+            platform=platform,
         )
+
+    async def _search_platform(
+        self,
+        ctx: WorkspaceContext,
+        query: str,
+        retrieval: RetrievalResult,
+        plan: QueryPlan,
+    ) -> PlatformRetrieval:
+        if self._platform is None:
+            retrieval.warnings.append(
+                SearchWarning(
+                    "platform_knowledge_unavailable",
+                    "DocuMind's product guide isn't available here.",
+                )
+            )
+            return PlatformRetrieval((), "unavailable")
+        found = await self._platform.retrieve(
+            ctx,
+            query,
+            query_vector=retrieval.query_vector,
+            embedding_model=retrieval.embedding_model,
+            plan_catalog=plan.plan_catalog,
+        )
+        if found.mode == "unavailable":
+            retrieval.warnings.append(
+                SearchWarning(
+                    "platform_knowledge_unavailable",
+                    "DocuMind's product guide couldn't be searched just now.",
+                )
+            )
+        return found
 
     def _finish(
         self,
@@ -322,15 +398,37 @@ class RAGOrchestrator:
         insufficient, body = split_insufficient(raw)
         if model is None:  # nothing retrieved; the model was never called
             insufficient, body = True, ""
-        supported = verify_support(body, prep.context.sources)
-        resolved = resolve_citations(supported.text, prep.context.sources, prep.question)
+        # A marker for a withdrawn source counts as invalid and is removed.
+        citable = tuple(s for s in prep.context.sources if s.number not in prep.withdrawn)
+        supported = verify_support(body, citable)
+        resolved = resolve_citations(supported.text, citable, prep.question)
+        warnings = list(prep.retrieval.warnings)
+        declined = False
+        # ADR 0044: a guide passage cited by the model left the active guide before the
+        # answer finished. A platform-only answer with nothing citable left is declined
+        # rather than shown as a grounded fact about DocuMind.
+        cited_withdrawn = bool(prep.withdrawn) and any(
+            n in prep.withdrawn for n in markers_in(body)
+        )
+        if cited_withdrawn:
+            warnings.append(
+                SearchWarning(
+                    PLATFORM_CHANGED_WARNING,
+                    "DocuMind's product guide was updated while this answer was written; "
+                    "a passage it cited is no longer current. Ask again for the latest guide.",
+                )
+            )
+            if prep.plan is not None and prep.plan.platform_only and not resolved.citations:
+                insufficient = declined = True
         if insufficient:
             # No citations on a "not in the documents" answer, so no markers either: the
             # real model sometimes still writes [1] after the sentinel.
             fallback = INSUFFICIENT_CONTEXT_ANSWER
-            if model is None and prep.plan is not None and prep.plan.personal:
+            if prep.plan is not None and prep.plan.platform_only:
+                fallback = PLATFORM_NOT_COVERED_ANSWER
+            elif model is None and prep.plan is not None and prep.plan.personal:
                 fallback = PROFILE_MISSING_ANSWER
-            text = strip_markers(resolved.text) or fallback
+            text = fallback if declined else (strip_markers(resolved.text) or fallback)
             citations: tuple[Citation, ...] = ()
             status: AnswerStatus = "insufficient_context"
         elif prep.used_web_search:
@@ -344,12 +442,12 @@ class RAGOrchestrator:
             status=status,
             citations=citations,
             sources=prep.context.sources,
-            warnings=tuple(prep.retrieval.warnings),
+            warnings=tuple(warnings),
             model=model,
             prompt_version=(
                 self._prompts.web_version
                 if prep.used_web_search
-                else self._prompts.version_for(prep.memory)
+                else self._prompts.version_for(prep.memory, prep.context)
             ),
             retrieval_mode=prep.retrieval.mode,
             usage=AnswerUsage(
@@ -364,6 +462,7 @@ class RAGOrchestrator:
             latency_ms=round((time.monotonic() - prep.started) * 1000),
             intent=prep.plan.intent.value if prep.plan else "document_content_qa",
             unsupported_citations=supported.removed,
+            domains=tuple(sorted(d.value for d in prep.plan.domains)) if prep.plan else (),
         )
         self._trace(prep, result)
         return result
@@ -380,11 +479,21 @@ class RAGOrchestrator:
             "intent": result.intent,
             "needs": sorted(n.value for n in prep.plan.needs) if prep.plan else [],
             "follow_up": bool(prep.plan and prep.plan.follow_up),
+            "domains": list(result.domains),
+            "plan_catalog": bool(prep.plan and prep.plan.plan_catalog),
+            "platform_mode": prep.platform.mode if prep.platform else None,
+            # ADR 0044 decision 1: a world-knowledge question the documents didn't
+            # answer. Recorded only; it was declined or sent to web search as before.
+            "general_knowledge": bool(
+                prep.plan and prep.plan.general_knowledge and result.status != "grounded"
+            ),
             "profile_status": lanes.profile.status if lanes else None,
             "profile_documents": [str(d) for d in lanes.profile.document_ids] if lanes else [],
             "sources": [
                 {
                     "n": s.number,
+                    "domain": s.chunk.domain.value,
+                    "source_ref": s.chunk.source_ref,
                     "document_id": str(s.chunk.document_id),
                     "chunk_id": str(s.chunk.chunk_id),
                     "score": round(s.chunk.score, 4),
@@ -393,6 +502,7 @@ class RAGOrchestrator:
                 for s in prep.context.sources
             ],
             "context_tokens": prep.context.token_count,
+            "withdrawn_sources": sorted(prep.withdrawn),
             "facts": [
                 {"field": f.field, "status": f.status.value, "source": f.source_number}
                 for f in (prep.assembled.facts if prep.assembled else ())
@@ -427,6 +537,10 @@ class RAGOrchestrator:
         )
 
     def _can_web_fallback(self, prep: PreparedAnswer) -> bool:
+        # Never for a question about DocuMind itself: web pages about "DocuMind" may
+        # be about something else, and product facts come only from the guide.
+        if prep.plan is not None and prep.plan.platform_only:
+            return False
         return prep.allow_web_search and not prep.used_web_search and self._web is not None
 
     async def _apply_web_fallback(self, prep: PreparedAnswer) -> bool:
@@ -494,7 +608,23 @@ class RAGOrchestrator:
             )
         except ProcessingError as exc:
             raise _llm_unavailable(exc) from exc
+        await self._check_guide_versions(prep)
         return self._finish(prep, result.text, model=result.model, usage=result.usage)
+
+    async def _check_guide_versions(self, prep: PreparedAnswer) -> None:
+        """ADR 0044: a guide citation is accepted only if its passage is still part of
+        the active guide. Customer documents and the catalog aren't affected."""
+        if self._platform is None:
+            return
+        guide = {
+            s.number: s.chunk.chunk_id
+            for s in prep.context.sources
+            if s.chunk.kind is SourceKind.PRODUCT_GUIDE
+        }
+        if not guide:
+            return
+        active = await self._platform.active_chunks(list(guide.values()))
+        prep.withdrawn = frozenset(n for n, cid in guide.items() if cid not in active)
 
     async def stream_prepared(self, prep: PreparedAnswer) -> AsyncIterator[AnswerEvent]:
         """Stream answer text, then one ``AnswerCompleted`` with the verified result.
@@ -629,6 +759,7 @@ class RAGOrchestrator:
         text = "".join(raw)
         if usage is None:
             usage = LLMUsage(output_tokens=estimate_tokens(text))
+        await self._check_guide_versions(prep)
         final = self._finish(prep, text, model=model, usage=usage)
         if not emitted and not (hold_insufficient and final.status == "insufficient_context"):
             yield AnswerDelta(final.answer)

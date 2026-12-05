@@ -258,7 +258,9 @@ async def slack_answer(job: dict[str, Any], c: Container | None = None) -> str:
                         ctx.workspace_id, "chat_tokens", ai.entitlements
                     )
                 retrieval = rag_factory.retrieval_service(data, c.settings, ai)
-                orchestrator = rag_factory.rag_orchestrator(retrieval, c.settings, ai)
+                orchestrator = rag_factory.rag_orchestrator(
+                    retrieval, c.settings, ai, c.session_factory
+                )
                 return await orchestrator.answer(ctx, question)
 
         return await answer_job(

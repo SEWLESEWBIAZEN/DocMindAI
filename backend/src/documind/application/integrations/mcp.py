@@ -204,18 +204,21 @@ class WorkspaceTools:
         sources = [
             {
                 "number": c.number,
-                "document_id": str(c.document_id),
-                "document_title": c.document_name,
+                # Web pages and DocuMind's own guide have no document (ADR 0044).
+                "document_id": str(c.document_id) if c.document_id else None,
+                "document_title": c.document_name if c.document_id else c.label,
+                "source_kind": c.source_kind,
                 "pages": _pages(c.page_start, c.page_end),
                 "excerpt": c.excerpt,
-                "link": self.link(c.document_id),
+                "link": self.link(c.document_id) if c.document_id else c.url,
             }
             for c in result.citations
         ]
         text = result.answer
         if sources:
             text += "\n\nSources:\n" + "\n".join(
-                f"[{s['number']}] {s['document_title']}{_where(s['pages'])} {s['link']}"
+                f"[{s['number']}] {s['document_title']}{_where(s['pages'])}"
+                + (f" {s['link']}" if s["link"] else "")
                 for s in sources
             )
         return text, {"answer": result.answer, "status": result.status, "sources": sources}

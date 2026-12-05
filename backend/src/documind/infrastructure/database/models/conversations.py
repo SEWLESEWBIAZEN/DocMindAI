@@ -212,6 +212,11 @@ class MessageCitation(Base):
         ),
         UniqueConstraint("message_id", "number"),
         Index("ix_message_citations_document_id", "document_id"),
+        CheckConstraint(
+            "source_kind IS NULL OR source_kind IN "
+            "('document', 'web', 'product_guide', 'plan_catalog')",
+            name="source_kind_valid",
+        ),
     )
 
     id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
@@ -235,6 +240,11 @@ class MessageCitation(Base):
     #: Deferred so chat citation SELECTs omit ``url`` until dataplane migration
     #: dp0007 is applied (Collections ``kind`` pattern).
     url: Mapped[str | None] = mapped_column(String(2000), deferred=True)
+    #: ADR 0044: what was cited: document, web, product_guide or plan_catalog. NULL
+    #: on citations made before data-plane dp0011 / control-plane 0031.
+    source_kind: Mapped[str | None] = mapped_column(String(16))
+    #: The product guide page and the version cited ("faq.md@20f57260e03a").
+    source_ref: Mapped[str | None] = mapped_column(String(300))
 
 
 class MessageFeedback(Base):

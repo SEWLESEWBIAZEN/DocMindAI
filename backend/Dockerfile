@@ -41,6 +41,14 @@ COPY src ./src
 RUN uv sync --frozen --no-dev --no-editable
 
 # --------------------------------------------------------------------------- #
+# The DocuMind product guide (docs/product-guide), indexed as platform knowledge by
+# `documind-manage platform-knowledge ingest` (ADR 0044). It lives outside this build
+# context, so it comes in through a named build context:
+#   docker build --build-context product-guide=docs/product-guide --target runtime backend
+# Without one this empty stage is used: the image has no guide and ingestion reports it.
+FROM scratch AS product-guide
+
+# --------------------------------------------------------------------------- #
 FROM python:${PYTHON_VERSION}-slim-bookworm AS runtime
 # Tesseract OCR (scanned PDFs, ADR 0011) with English language data.
 RUN apt-get update \
@@ -56,6 +64,7 @@ COPY --from=builder /opt/venv /opt/venv
 COPY alembic.ini ./
 COPY alembic ./alembic
 COPY alembic_dataplane ./alembic_dataplane
+COPY --from=product-guide / /app/product-guide/
 # Fail the build, not production, when a runtime import is missing (e.g. kombu's
 # undeclared dependency on packaging).
 RUN python -c "import kombu.transport.redis, celery, documind.main, documind.worker.tasks, documind.cli"

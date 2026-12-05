@@ -486,8 +486,17 @@ def format_answer(answer: Any, *, app_url: str, workspace_id: uuid.UUID, public:
         lines.append("*Sources*")
         base = f"{app_url.rstrip('/')}/w/{workspace_id}/documents"
         for c in answer.citations:
-            title = _escape(c.document_name).replace("|", "/")
             where = f", p. {c.page_start}" if c.page_start else ""
+            if c.document_id is None:
+                # A web page, or DocuMind's own guide or plan catalog (ADR 0044): no
+                # workspace document to link to.
+                label = _escape(c.label).replace("|", "/")
+                url = getattr(c, "url", None)
+                if url and (not url.startswith(("https://", "http://")) or set(url) & set("<>| ")):
+                    url = None  # would break Slack's <url|label> syntax
+                lines.append(f"[{c.number}] <{url}|{label}>" if url else f"[{c.number}] {label}")
+                continue
+            title = _escape(c.document_name).replace("|", "/")
             lines.append(f"[{c.number}] <{base}/{c.document_id}|{title}>{where}")
     if public:
         lines.append("")

@@ -26,6 +26,7 @@ from tests.ai_evaluation.framework.models import (
     GateSpec,
     LearningCase,
     PersonalizedCase,
+    PlatformCase,
     RagCase,
     Regression,
     RoutingCase,
@@ -46,6 +47,7 @@ _CASE_TYPES: dict[str, type[AnyCase]] = {
     "security": SecurityCase,
     "learning": LearningCase,
     "personalized": PersonalizedCase,
+    "platform": PlatformCase,
 }
 
 
@@ -107,9 +109,10 @@ def load_dataset(
     *,
     security_scenarios: frozenset[str] | None = None,
     learning_scenarios: frozenset[str] | None = None,
+    platform_scenarios: frozenset[str] | None = None,
 ) -> Dataset:
-    """Load ``manifest.json`` under ``root``. ``security_scenarios`` and
-    ``learning_scenarios``: the names those evaluators implement (validated when given)."""
+    """Load ``manifest.json`` under ``root``. ``security_scenarios``, ``learning_scenarios``
+    and ``platform_scenarios``: the names those evaluators implement (validated when given)."""
     problems: list[str] = []
     manifest = json.loads((root / "manifest.json").read_text(encoding="utf-8"))
     documents: dict[str, DocumentSpec] = {}
@@ -197,7 +200,13 @@ def load_dataset(
                 problems.append(f"case id {case.id!r} is used twice")
             seen.add(case.id)
             problems += _references(
-                case, documents, schemas, regressions, security_scenarios, learning_scenarios
+                case,
+                documents,
+                schemas,
+                regressions,
+                security_scenarios,
+                learning_scenarios,
+                platform_scenarios,
             )
             if isinstance(case, RoutingCase):
                 listed = (*case.expected.must_list, *case.expected.must_not_list)
@@ -241,6 +250,7 @@ def _references(
     regressions: dict[str, Regression],
     scenarios: frozenset[str] | None,
     learning_scenarios: frozenset[str] | None = None,
+    platform_scenarios: frozenset[str] | None = None,
 ) -> list[str]:
     out = [f"{case.id}: unknown document {d!r}" for d in case.documents if d not in documents]
     out += [
@@ -280,6 +290,13 @@ def _references(
         and case.scenario not in learning_scenarios
     ):
         out.append(f"{case.id}: no executable learning scenario named {case.scenario!r}")
+    if (
+        isinstance(case, PlatformCase)
+        and case.scenario is not None
+        and platform_scenarios is not None
+        and case.scenario not in platform_scenarios
+    ):
+        out.append(f"{case.id}: no executable platform scenario named {case.scenario!r}")
     if not case.documents and case.category in ("extraction", "comparison", "summarization"):
         out.append(f"{case.id}: needs at least one document")
     return out

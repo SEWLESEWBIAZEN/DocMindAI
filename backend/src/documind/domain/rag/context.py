@@ -13,7 +13,12 @@ import uuid
 from collections.abc import Sequence
 
 from documind.domain.processing.tokens import estimate_tokens
-from documind.domain.rag.models import BuiltContext, ContextSource, RetrievedChunk
+from documind.domain.rag.models import (
+    PLATFORM_KINDS,
+    BuiltContext,
+    ContextSource,
+    RetrievedChunk,
+)
 
 # Every tag the prompts use for structure (answer and follow-up condensation).
 _TAG = re.compile(
@@ -54,7 +59,15 @@ def source_block(number: int, chunk: RetrievedChunk) -> str:
 
 
 def _source_block(number: int, chunk: RetrievedChunk) -> str:
-    attrs = [f'id="{number}"', f'document="{_attr(chunk.document_title)}"']
+    attrs = [f'id="{number}"']
+    if chunk.kind in PLATFORM_KINDS:
+        # ADR 0044: DocuMind's own documentation, labelled so the model never mistakes
+        # it for a customer document (or a customer document for it). Customer
+        # document blocks are unchanged.
+        attrs.append(f'kind="{chunk.kind.value}"')
+        if chunk.capability_status:
+            attrs.append(f'status="{_attr(chunk.capability_status)}"')
+    attrs.append(f'document="{_attr(chunk.document_title)}"')
     pages = page_label(chunk.page_start, chunk.page_end)
     if pages:
         attrs.append(f'page="{pages}"')

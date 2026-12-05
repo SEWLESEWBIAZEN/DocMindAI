@@ -73,6 +73,11 @@ from documind.infrastructure.database.models.learning import (
     MemorySuggestion,
     RegressionCase,
 )
+from documind.infrastructure.database.models.platform_knowledge import (
+    PlatformKnowledgeChunk,
+    PlatformKnowledgeDocument,
+    PlatformKnowledgeRun,
+)
 from documind.infrastructure.database.models.processing import (
     DocumentChunk,
     DocumentPage,
@@ -137,6 +142,9 @@ __all__ = [
     "Organization",
     "Permission",
     "PlanRecord",
+    "PlatformKnowledgeChunk",
+    "PlatformKnowledgeDocument",
+    "PlatformKnowledgeRun",
     "ProcessingJob",
     "RefreshToken",
     "RegressionCase",

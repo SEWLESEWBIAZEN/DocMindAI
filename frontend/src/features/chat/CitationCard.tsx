@@ -3,12 +3,13 @@ import { Link } from 'react-router'
 import { Icon } from '../../components/ui'
 import type { Citation } from '../../lib/api/types'
 import { useWorkspace } from '../../lib/workspace/WorkspaceContext'
-import { sourceHref } from './citations'
+import { platformSourceNote, sourceHref } from './citations'
 
 export function CitationCard({ citation, active, onPreview }: { citation: Citation; active: boolean; onPreview?: () => void }) {
   const { base } = useWorkspace()
-  const webUrl = citation.url ?? null
-  const href = !webUrl && citation.document_available ? sourceHref(base, citation) : null
+  const platformNote = platformSourceNote(citation)
+  const webUrl = platformNote ? null : (citation.url ?? null)
+  const href = !platformNote && !webUrl && citation.document_available ? sourceHref(base, citation) : null
   return (
     <div className={`citation-card${active ? ' citation-card--active' : ''}`} data-cite={citation.number} id={`cite-card-${citation.number}`}>
       <div className="citation-card__head">
@@ -21,7 +22,11 @@ export function CitationCard({ citation, active, onPreview }: { citation: Citati
         </span>
       </div>
       <p className="citation-card__excerpt">“{citation.excerpt}”</p>
-      {webUrl ? (
+      {platformNote ? (
+        <span className="muted" style={{ fontSize: '0.8rem' }}>
+          {platformNote}
+        </span>
+      ) : webUrl ? (
         <span className="row citation-card__links">
           <a
             href={webUrl}

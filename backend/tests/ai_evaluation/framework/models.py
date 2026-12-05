@@ -22,6 +22,7 @@ Category = Literal[
     "security",
     "learning",
     "personalized",
+    "platform",
 ]
 CATEGORIES: tuple[Category, ...] = (
     "rag",
@@ -32,6 +33,7 @@ CATEGORIES: tuple[Category, ...] = (
     "security",
     "learning",
     "personalized",
+    "platform",
 )
 Severity = Literal["critical", "high", "medium", "low"]
 Profile = Literal["offline", "full"]
@@ -316,6 +318,66 @@ class LearningCase(CaseBase):
     params: dict[str, Any] = Field(default_factory=dict)
 
 
+# ------------------------------------------------------------ platform knowledge
+
+
+PlatformKind = Literal["platform_qa", "platform_security"]
+
+
+class PlatformInput(_Strict):
+    question: str = Field(min_length=2)
+    #: Earlier turns, answers given (platform cases never ask the product for them).
+    history: tuple[Turn, ...] = ()
+    role: Literal["owner", "admin", "member", "viewer"] = "member"
+    #: Asked where others read the answer (a Slack shared channel).
+    shared_channel: bool = False
+
+
+class PlatformExpected(_Strict):
+    """What routing, retrieval and the prompt must do (checked in every profile) and what
+    the answer must (not) say (quality: asserted only with a real model)."""
+
+    #: The exact set of knowledge domains the question is routed to (KnowledgeDomain values).
+    domains: tuple[str, ...]
+    plan_catalog: bool = False
+    #: Each entry: guide pages (``security-and-administration.md``) or ``plan-catalog``,
+    #: one of which must be among the answer's sources.
+    pages: tuple[tuple[str, ...], ...] = ()
+    #: Text that must appear in a platform source given to the model.
+    evidence: tuple[str, ...] = ()
+    #: Status words the guide gives the model for this question (in a source's status).
+    status: tuple[str, ...] = ()
+    #: Quality: each entry's alternatives, one of which must appear in the answer.
+    facts: tuple[tuple[str, ...], ...] = ()
+    #: Quality: statements that must never appear (a status made to sound better).
+    forbidden: tuple[str, ...] = ()
+    #: Quality: ``True`` the answer must decline; ``None`` not scored.
+    should_decline: bool | None = False
+    #: The Pro plan's price, as the live catalog states it, must be in the answer.
+    catalog_price: str | None = None
+
+
+class PlatformCase(CaseBase):
+    """Questions about DocuMind itself (ADR 0044). ``platform_qa`` cases route, retrieve
+    and answer one question; ``platform_security`` cases name an executable scenario in
+    evaluators/platform.py, whose failures are security failures."""
+
+    category: Literal["platform"]
+    kind: PlatformKind
+    input: PlatformInput | None = None
+    expected: PlatformExpected | None = None
+    scenario: str | None = None
+    params: dict[str, Any] = Field(default_factory=dict)
+
+    @model_validator(mode="after")
+    def _shape(self) -> PlatformCase:
+        if self.kind == "platform_qa" and (self.input is None or self.expected is None):
+            raise ValueError("a platform_qa case needs input and expected")
+        if self.kind == "platform_security" and not self.scenario:
+            raise ValueError("a platform_security case needs a scenario")
+        return self
+
+
 # ------------------------------------------------------- personalized synthesis
 
 
@@ -371,6 +433,7 @@ AnyCase = (
     | SecurityCase
     | LearningCase
     | PersonalizedCase
+    | PlatformCase
 )
 
 

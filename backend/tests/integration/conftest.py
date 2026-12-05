@@ -32,6 +32,9 @@ BACKEND_DIR = Path(__file__).resolve().parents[2]
 PASSWORD = "correct horse battery staple"
 # Every table holding per-test data (roles/permissions are seed data and stay).
 DATA_TABLES = [
+    "platform_knowledge_chunks",
+    "platform_knowledge_documents",
+    "platform_knowledge_runs",
     "connector_items",
     "collection_members",
     "slack_user_links",

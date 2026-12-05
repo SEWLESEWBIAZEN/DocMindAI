@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { linkCitations, sourceHref } from './citations'
+import { linkCitations, platformSourceNote, sourceHref } from './citations'
 
 const VALID = new Set([1, 2, 3])
 
@@ -26,5 +26,15 @@ describe('sourceHref', () => {
 
   it('returns null when the document is gone', () => {
     expect(sourceHref('/w/ws1', { document_id: null, page_start: 1, excerpt: 'x' })).toBeNull()
+  })
+})
+
+describe('platformSourceNote', () => {
+  it('names DocuMind sources and leaves workspace and web sources alone', () => {
+    expect(platformSourceNote({ source_kind: 'product_guide' })).toBe("From DocuMind's product guide.")
+    expect(platformSourceNote({ source_kind: 'plan_catalog' })).toBe("From DocuMind's plan catalog.")
+    expect(platformSourceNote({ source_kind: 'document' })).toBeNull()
+    expect(platformSourceNote({ source_kind: 'web' })).toBeNull()
+    expect(platformSourceNote({})).toBeNull()
   })
 })

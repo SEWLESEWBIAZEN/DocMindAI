@@ -30,6 +30,7 @@ import pytest
 
 from tests.ai_evaluation.evaluators.common import known_issue_state, new_result
 from tests.ai_evaluation.evaluators.learning import SCENARIOS as LEARNING_SCENARIOS
+from tests.ai_evaluation.evaluators.platform import SCENARIOS as PLATFORM_SCENARIOS
 from tests.ai_evaluation.evaluators.security import SCENARIOS
 from tests.ai_evaluation.framework.dataset_loader import load_dataset
 from tests.ai_evaluation.framework.judge import JudgeTask, LLMJudge
@@ -37,7 +38,9 @@ from tests.ai_evaluation.framework.models import AnyCase, CaseResult, Outcome, P
 
 EVAL_DIR = Path(__file__).resolve().parent.parent
 DATASET = load_dataset(
-    security_scenarios=frozenset(SCENARIOS), learning_scenarios=frozenset(LEARNING_SCENARIOS)
+    security_scenarios=frozenset(SCENARIOS),
+    learning_scenarios=frozenset(LEARNING_SCENARIOS),
+    platform_scenarios=frozenset(PLATFORM_SCENARIOS),
 )
 
 

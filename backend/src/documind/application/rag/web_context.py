@@ -8,7 +8,7 @@ from collections.abc import Sequence
 from documind.application.ports import WebSearchHit
 from documind.domain.processing.tokens import estimate_tokens
 from documind.domain.rag.context import neutralize, source_block
-from documind.domain.rag.models import BuiltContext, ContextSource, RetrievedChunk
+from documind.domain.rag.models import BuiltContext, ContextSource, RetrievedChunk, SourceKind
 
 # Stable namespace so the same URL maps to the same synthetic ids within a process.
 _WEB_NS = uuid.UUID("6ba7b811-9dad-11d1-80b4-00c04fd430c8")  # URL namespace
@@ -31,6 +31,7 @@ def build_web_context(hits: Sequence[WebSearchHit], *, max_tokens: int) -> Built
             heading_path=(),
             score=1.0,
             url=hit.url,
+            kind=SourceKind.WEB,
         )
         block = source_block(len(chosen) + 1, chunk)
         # Include the URL in the block so the model can cite the page.

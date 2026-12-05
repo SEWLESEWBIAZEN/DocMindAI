@@ -49,5 +49,6 @@ accepted. To change a decision, add a new ADR that supersedes the old one.
 | [0041](0041-documind-sign.md) | DocuMind Sign: sending PDFs for electronic signature | Accepted |
 | [0042](0042-personalized-knowledge-synthesis.md) | Personalized knowledge synthesis: knowledge roles, profiles, source-aware answers | Accepted |
 | [0043](0043-conversational-memory.md) | Conversational memory: personal memory, workspace knowledge and feedback | Accepted |
+| [0044](0044-platform-knowledge.md) | Platform knowledge: answering questions about DocuMind itself | Accepted |
 
 Template: Context, Decision, Alternatives, Consequences.

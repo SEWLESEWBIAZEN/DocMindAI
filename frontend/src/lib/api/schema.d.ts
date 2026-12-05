@@ -3709,6 +3709,18 @@ export interface components {
             /** Page Start */
             page_start: number | null;
             /**
+             * Source Kind
+             * @description What was cited: a workspace document, a public web page, DocuMind's product guide or DocuMind's plan catalog.
+             * @default document
+             * @enum {string}
+             */
+            source_kind: "document" | "web" | "product_guide" | "plan_catalog";
+            /**
+             * Source Ref
+             * @description For the product guide: the page and indexed version cited.
+             */
+            source_ref?: string | null;
+            /**
              * Spoken Label
              * @description Screen-reader/voice label, e.g. "MSA, page 14".
              */
@@ -4941,6 +4953,18 @@ export interface components {
             page_end: number | null;
             /** Page Start */
             page_start: number | null;
+            /**
+             * Source Kind
+             * @description What was cited: a workspace document, a public web page, DocuMind's product guide or DocuMind's plan catalog.
+             * @default document
+             * @enum {string}
+             */
+            source_kind: "document" | "web" | "product_guide" | "plan_catalog";
+            /**
+             * Source Ref
+             * @description For the product guide: the page and indexed version cited.
+             */
+            source_ref?: string | null;
             /** Spoken Label */
             spoken_label: string;
             /**
