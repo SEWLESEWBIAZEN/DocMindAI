@@ -1,6 +1,6 @@
 # ADR 0044: Platform knowledge — answering questions about DocuMind itself
 
-- Status: **Proposed** (Phase 0 assessment; awaiting review before any code change)
+- Status: **Accepted** (Phase 0 reviewed 2026-12-05; built in phases, each reviewed)
 - Date: 2026-12-05
 - Builds on: ADR 0016 (private conversations), ADR 0021 (control and data planes),
   ADR 0019/0022 (BYOK, credential vault), ADR 0038 (evaluation), ADR 0042 (intent plans and
@@ -185,19 +185,23 @@ turn they build on (as they inherit needs today).
 - Answer *quality* on a real model is measured only if a live key is available; otherwise it is
   reported as not measured.
 
-## Open decisions for review
+## Decisions taken at review (2026-12-05)
 
-1. **General knowledge.** There is no general-answer path today, and adding one changes
-   DocuMind's "answers only from your sources" promise. Recommendation: classify
-   `GENERAL_KNOWLEDGE` for tracing, but keep today's behaviour (decline, or web search if the
-   admin allowed it). Building an ungrounded answer path would be a separate decision.
-2. **Showing the guide in the app.** Citations can either show the guide section's excerpt
-   only (smallest change), or link to an in-app help page rendering `docs/product-guide/`.
-   Recommendation: excerpt only now; help pages later.
-3. **Where product knowledge may be asked.** Recommendation: everywhere answers are given
-   (chat, `/ask`, Slack, MCP), because it contains no customer data.
-4. **Pricing and plans.** The audit does not establish prices or plan contents, so the guide
-   won't state them and the assistant will say it doesn't know.
+1. **General knowledge.** Questions are classified `GENERAL_KNOWLEDGE` and recorded in the answer
+   trace, but behaviour is unchanged: decline, or web search if the workspace admin allowed it.
+   No ungrounded answer path is added.
+2. **Guide citations in the app.** Citations show the guide section's label and excerpt. In-app
+   help pages are left for later.
+3. **Where product questions work.** Everywhere answers are given: chat, `POST …/ask`, Slack and
+   MCP. The guide contains no customer data.
+4. **Plans and prices come from the plan catalog, not the guide.** `domain/billing/plans.py` is
+   the source of truth (seeded into the `plans` table, with a drift test) and already backs the
+   public `GET /api/v1/plans` and the pricing page. Plan and price questions are answered from
+   that catalog at answer time, as a structured platform-knowledge source cited as "DocuMind
+   plan catalog". If the asker has `usage.read`, the answer may add their own workspace's plan
+   and limits from the existing usage service. The guide states no prices. Answers keep the
+   audit's caveat that Stripe checkout has only been tested against a stand-in. Built in
+   Phase 3.
 
 ## Consequences
 
