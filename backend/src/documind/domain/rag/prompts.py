@@ -121,6 +121,13 @@ INSUFFICIENT_CONTEXT_ANSWER = (
 )
 
 # Personal question, and no document (profile or otherwise) to answer from.
+#: A question about DocuMind that the product guide and plan catalog don't answer
+#: (ADR 0044). Never answered from the customer's documents or the web instead.
+PLATFORM_NOT_COVERED_ANSWER = (
+    "DocuMind's product guide doesn't cover this, so I can't answer it reliably. "
+    "Your workspace administrator or DocuMind support can help."
+)
+
 PROFILE_MISSING_ANSWER = (
     "To give advice that fits you, I need to know your background, and none of the "
     "available documents describes you. Upload your CV or a short profile and mark it as "

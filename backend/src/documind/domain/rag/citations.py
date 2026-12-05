@@ -11,7 +11,7 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 
 from documind.domain.processing.chunking import split_sentences
-from documind.domain.rag.models import Citation, ContextSource
+from documind.domain.rag.models import Citation, ContextSource, KnowledgeDomain
 from documind.domain.rag.prompts import INSUFFICIENT_CONTEXT_SENTINEL
 
 _MARKER = re.compile(r"\[(\d+(?:\s*[,;]\s*\d+)*)\]")
@@ -108,12 +108,16 @@ def resolve_citations(
         label, spoken = _labels(
             chunk.document_title, chunk.page_start, chunk.page_end, chunk.heading_path
         )
+        # Only the workspace's own documents are cited by id: web pages and DocuMind's
+        # product guide have no row in the workspace's documents (ADR 0044), and a
+        # citation snapshot must never point at one as if it were a customer file.
+        own = chunk.url is None and chunk.domain is KnowledgeDomain.USER_DOCUMENTS
         citations.append(
             Citation(
                 number=n,
-                document_id=None if chunk.url else chunk.document_id,
+                document_id=chunk.document_id if own else None,
                 document_name=chunk.document_title,
-                chunk_id=None if chunk.url else chunk.chunk_id,
+                chunk_id=chunk.chunk_id if own else None,
                 page_start=chunk.page_start,
                 page_end=chunk.page_end,
                 heading_path=chunk.heading_path,

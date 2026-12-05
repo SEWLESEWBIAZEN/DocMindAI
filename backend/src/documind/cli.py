@@ -406,7 +406,9 @@ async def _eval(
         infra = await container.infrastructure().resolve(workspace_id)
         async with infra.data_plane.sessions() as data:
             retrieval = rag_factory.retrieval_service(data, container.settings, ai)
-            orchestrator = rag_factory.rag_orchestrator(retrieval, container.settings, ai)
+            orchestrator = rag_factory.rag_orchestrator(
+                retrieval, container.settings, ai, container.session_factory
+            )
 
             async def ask(question: str) -> Observed:
                 result = await orchestrator.answer(ctx, question)

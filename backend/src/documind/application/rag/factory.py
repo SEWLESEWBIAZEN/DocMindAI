@@ -2,9 +2,10 @@
 
 from __future__ import annotations
 
-from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from documind.application.ai.resolver import WorkspaceAI
+from documind.application.platform_knowledge.retrieval import PlatformKnowledgeRetriever
 from documind.application.ports import WebSearchProvider
 from documind.application.rag.condense import QueryCondenser
 from documind.application.rag.orchestrator import GenerationOptions, RAGOrchestrator
@@ -35,7 +36,28 @@ def web_search_provider(s: Settings) -> WebSearchProvider | None:
     return None
 
 
-def rag_orchestrator(retrieval: RetrievalService, s: Settings, ai: WorkspaceAI) -> RAGOrchestrator:
+def platform_knowledge(
+    control_sessions: async_sessionmaker[AsyncSession], s: Settings
+) -> PlatformKnowledgeRetriever:
+    """DocuMind's own product guide and plan catalog (ADR 0044): read from the
+    control plane, whatever data plane the workspace uses."""
+    return PlatformKnowledgeRetriever(
+        control_sessions,
+        s,
+        top_k=s.platform_knowledge_top_k,
+        candidates=s.retrieval_candidates,
+        min_similarity=s.retrieval_min_score,
+    )
+
+
+def rag_orchestrator(
+    retrieval: RetrievalService,
+    s: Settings,
+    ai: WorkspaceAI,
+    control_sessions: async_sessionmaker[AsyncSession] | None = None,
+) -> RAGOrchestrator:
+    """``control_sessions`` enables platform knowledge; without it, questions about
+    DocuMind are routed but answered as "not covered"."""
     return RAGOrchestrator(
         retrieval,
         ai.llm,
@@ -54,4 +76,5 @@ def rag_orchestrator(retrieval: RetrievalService, s: Settings, ai: WorkspaceAI) 
             ai.llm, enabled=s.conversation_condense_followups, temperature=s.llm_temperature
         ),
         web_search=web_search_provider(s),
+        platform=platform_knowledge(control_sessions, s) if control_sessions else None,
     )

@@ -260,9 +260,7 @@ class ReplyJob:
                                 timeout=opts.finalize_timeout_seconds,
                             )
                         except TimeoutError:
-                            logger.error(
-                                "finalizing answer timed out for message %s", message_id
-                            )
+                            logger.error("finalizing answer timed out for message %s", message_id)
                             completed = None
                             message = await self._stop(
                                 message_id, [draft], "failed", "finalize_timeout"
@@ -366,9 +364,7 @@ class ReplyRunner:
     options: StreamOptions
     _jobs: dict[uuid.UUID, ReplyJob] = field(default_factory=dict)
 
-    def run(
-        self, prepared: PreparedAnswer, started: ReplyStarted
-    ) -> AsyncGenerator[ReplyEvent]:
+    def run(self, prepared: PreparedAnswer, started: ReplyStarted) -> AsyncGenerator[ReplyEvent]:
         """Start generation in the background and subscribe this caller to it."""
         job = ReplyJob(
             message_id=started.assistant_message.id,

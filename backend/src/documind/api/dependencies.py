@@ -615,7 +615,9 @@ RetrievalServiceDep = Annotated[RetrievalService, Depends(get_retrieval_service)
 def get_rag_orchestrator(
     retrieval: RetrievalServiceDep, container: ContainerDep, ai: WorkspaceAIDep
 ) -> RAGOrchestrator:
-    return rag_factory.rag_orchestrator(retrieval, container.settings, ai)
+    return rag_factory.rag_orchestrator(
+        retrieval, container.settings, ai, container.session_factory
+    )
 
 
 RAGOrchestratorDep = Annotated[RAGOrchestrator, Depends(get_rag_orchestrator)]

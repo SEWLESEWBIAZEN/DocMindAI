@@ -113,6 +113,8 @@ class Settings(BaseSettings):
     # The DocuMind product guide indexed as platform knowledge (ADR 0044). Unset: the
     # image's copy (/app/product-guide), else the repository's docs/product-guide.
     platform_guide_dir: str | None = None
+    #: Guide passages added to the context of a question about DocuMind.
+    platform_knowledge_top_k: int = Field(default=5, ge=1, le=20)
     ocr_enabled: bool = True
     ocr_languages: str = Field(default="eng", pattern=r"^[a-z_]{3,}(\+[a-z_]{3,})*$")
     ocr_dpi: int = Field(default=300, ge=72, le=600)

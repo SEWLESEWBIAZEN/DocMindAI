@@ -6,11 +6,14 @@ import uuid
 from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import datetime
+from typing import Any
 
-from sqlalchemy import delete, func, select, text
+from sqlalchemy import Select, Text, case, cast, delete, func, select, text
+from sqlalchemy.dialects.postgresql import TSQUERY
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from documind.domain.platform_knowledge.guide import IndexedDocument
+from documind.domain.rag.models import KnowledgeDomain, RetrievedChunk
 from documind.infrastructure.database.models.platform_knowledge import (
     PlatformKnowledgeChunk,
     PlatformKnowledgeDocument,
@@ -19,6 +22,9 @@ from documind.infrastructure.database.models.platform_knowledge import (
 
 #: Advisory lock held for a whole ingestion run, so two runs never interleave.
 INGESTION_LOCK_KEY = 0x0D0C_0044
+
+#: How a guide passage is titled in an answer's sources.
+GUIDE_TITLE_PREFIX = "DocuMind product guide"
 
 
 @dataclass(frozen=True, slots=True)
@@ -139,6 +145,84 @@ class PlatformKnowledgeRepository:
         )
         return dict(rows.tuples().all())
 
+    # ------------------------------------------------------------------- search
+
+    def _base(self, *extra: Any) -> Select[Any]:
+        return (
+            select(
+                PlatformKnowledgeChunk,
+                PlatformKnowledgeDocument.title,
+                PlatformKnowledgeDocument.source_path,
+                PlatformKnowledgeDocument.content_hash,
+                *extra,
+            )
+            .join(
+                PlatformKnowledgeDocument,
+                PlatformKnowledgeDocument.id == PlatformKnowledgeChunk.document_id,
+            )
+            # Retired pages have no chunks; the filter keeps that true even mid-run.
+            .where(PlatformKnowledgeDocument.status == "active")
+        )
+
+    async def has_embeddings(self, embedding_model: str) -> bool:
+        """Whether the index holds vectors from ``embedding_model``."""
+        stmt = select(
+            select(PlatformKnowledgeChunk.id)
+            .where(PlatformKnowledgeChunk.embedding_model == embedding_model)
+            .exists()
+        )
+        return bool(await self._s.scalar(stmt))
+
+    async def vector_search(
+        self,
+        vector: Sequence[float],
+        *,
+        embedding_model: str,
+        limit: int,
+        min_similarity: float,
+    ) -> list[RetrievedChunk]:
+        """Nearest guide passages embedded with ``embedding_model`` (others are not
+        comparable), best first."""
+        distance = PlatformKnowledgeChunk.embedding.cosine_distance(list(vector)).label("d")
+        stmt = (
+            self._base(distance)
+            .where(
+                PlatformKnowledgeChunk.embedding.is_not(None),
+                PlatformKnowledgeChunk.embedding_model == embedding_model,
+            )
+            .order_by(distance)
+            .limit(limit)
+        )
+        hits: list[RetrievedChunk] = []
+        for chunk, title, path, digest, dist in (await self._s.execute(stmt)).all():
+            similarity = 1.0 - float(dist)
+            if similarity >= min_similarity:
+                hits.append(
+                    _to_chunk(chunk, title, path, digest, score=similarity, similarity=similarity)
+                )
+        return hits
+
+    async def keyword_search(self, query: str, *, limit: int) -> list[RetrievedChunk]:
+        """Full-text matches (title, headings and text), best first. Terms are OR-ed,
+        as in document search, unless the query excludes a term."""
+        parsed = cast(func.websearch_to_tsquery("english", query), Text)
+        relaxed = case(
+            (func.strpos(parsed, "!") > 0, parsed),
+            else_=func.replace(parsed, " & ", " | "),
+        )
+        tsquery = cast(relaxed, TSQUERY)
+        rank = func.ts_rank_cd(PlatformKnowledgeChunk.search_tsv, tsquery).label("rank")
+        stmt = (
+            self._base(rank)
+            .where(PlatformKnowledgeChunk.search_tsv.op("@@")(tsquery))
+            .order_by(rank.desc(), PlatformKnowledgeChunk.id)
+            .limit(limit)
+        )
+        return [
+            _to_chunk(chunk, title, path, digest, score=float(r), keyword_rank=float(r))
+            for chunk, title, path, digest, r in (await self._s.execute(stmt)).all()
+        ]
+
     # --------------------------------------------------------------------- runs
 
     async def start_run(self, embedding_model: str | None) -> PlatformKnowledgeRun:
@@ -168,3 +252,31 @@ class PlatformKnowledgeRepository:
 
     async def run(self, run_id: uuid.UUID) -> PlatformKnowledgeRun | None:
         return await self._s.get(PlatformKnowledgeRun, run_id)
+
+
+def _to_chunk(
+    chunk: PlatformKnowledgeChunk,
+    title: str,
+    source_path: str,
+    content_hash: str,
+    *,
+    score: float,
+    similarity: float | None = None,
+    keyword_rank: float | None = None,
+) -> RetrievedChunk:
+    return RetrievedChunk(
+        chunk_id=chunk.id,
+        document_id=chunk.document_id,
+        document_title=f"{GUIDE_TITLE_PREFIX}: {title}",
+        chunk_index=chunk.chunk_index,
+        text=chunk.text,
+        page_start=None,
+        page_end=None,
+        heading_path=tuple(chunk.heading_path or ()),
+        score=score,
+        vector_similarity=similarity,
+        keyword_rank=keyword_rank,
+        domain=KnowledgeDomain.PLATFORM_KNOWLEDGE,
+        capability_status=chunk.capability_status,
+        source_ref=f"{source_path}@{content_hash[:12]}",
+    )

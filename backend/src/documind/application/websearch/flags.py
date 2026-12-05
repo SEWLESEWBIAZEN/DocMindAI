@@ -34,6 +34,5 @@ async def read_web_search_enabled(session: AsyncSession, workspace_id: uuid.UUID
 
 def migration_required_message() -> str:
     return (
-        "Web search settings need a database migration before they can be changed. "
-        + _MIGRATE_HINT
+        "Web search settings need a database migration before they can be changed. " + _MIGRATE_HINT
     )

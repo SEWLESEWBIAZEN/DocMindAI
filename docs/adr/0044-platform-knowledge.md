@@ -154,21 +154,60 @@ chat pipeline.
 
 ### Routing (Phase 3)
 
-`analyze_query` gains a `PLATFORM_QA` intent and the `domains` set, evaluated **before** the
-advice rule:
+`analyze_query` (`domain/rag/intent.py`) gains a `PLATFORM_KNOWLEDGE_QA` intent, the needs
+`PLATFORM_KNOWLEDGE` and `PLAN_CATALOG`, and `QueryPlan.domains` (a set of `KnowledgeDomain`).
+The platform rules run **before** the advice rule:
 
 - platform when the question names the product ("DocuMind", "DocuMindAI", "this app /
-  platform / product") or asks how to perform a product action ("how do I upload / sign /
-  invite / extract / connect …", "can I send … for signing", "does it support SAML", "which AI
-  providers can I connect");
-- customer documents when it refers to the asker's content ("my contract", "this agreement",
-  "my invoices") — existing behaviour, including structured extraction intents;
-- mixed when both appear ("how can DocuMind help my legal firm?" → platform + organization
-  knowledge; customer documents only if the question points at them).
+  platform / product", "do you support …"); asks how to do something with a product object or
+  feature ("how do I upload documents", "can I send a PDF for signing", "how do I turn on
+  two-factor authentication"); asks whether it supports a product feature ("does it support
+  SAML", "which file types / AI providers …", "is there an API"); or asks about plans and
+  prices ("Pro plan", "pricing", "free trial", "what plan am I on", or the product's name with
+  a price word). "How much does the lease cost?" is not a plan question;
+- customer documents when it doesn't, exactly as before (same intents, same needs, documents
+  and memories searched);
+- mixed when a platform question also asks about the customer's content ("… and what does my
+  contract say about AI vendors?") → platform + documents + memories; or names the asker's
+  organization ("how can DocuMind help my law firm?") → platform + approved memories, not
+  documents.
 
-Customer documents are **not** searched for a pure platform question, and platform knowledge
-is not searched for a pure customer-document question. Follow-ups inherit the domains of the
-turn they build on (as they inherit needs today).
+As built in `RAGOrchestrator.prepare()`:
+
+- **Only the chosen domains are searched.** A platform-only question doesn't call document
+  retrieval at all (`RetrievalService.embed_query` embeds the question with the workspace's
+  own embedder, BYOK or platform as today, and nothing else); a customer question never calls
+  the platform retriever. Memory recall runs only when organization knowledge or personal
+  memory is in the plan.
+- `PlatformKnowledgeRetriever` (`application/platform_knowledge/retrieval.py`) requires
+  `conversations.use`, opens its own **read-only** control-plane session, and fuses vector
+  and keyword search (RRF, as documents do). Vector search runs only when the asker's
+  embedding model has vectors in the index; otherwise keyword only (the trace records
+  `platform_mode`). The product name is removed from the keyword query, since every guide
+  passage matches it. A database failure degrades to "no platform knowledge" with a warning;
+  it never fails a mixed question.
+- **Plan catalog** (`plan_catalog.py`): rendered at answer time from `catalog(settings)`, the
+  same data as `GET /api/v1/plans`, with the payment caveat from the audit. The workspace's
+  own plan and limits are added only if the asker has `usage.read` **and** the answer isn't
+  posted where others read it (`public_only`, e.g. a Slack channel).
+- A platform-only question with nothing found, or that the model says the sources don't
+  answer, gets a fixed "the product guide doesn't cover this" reply. It is **never** sent to
+  web search (pages about another "DocuMind" are not evidence) and never answered from the
+  customer's documents.
+- **Citations:** a passage whose domain isn't `USER_DOCUMENTS` is cited with no `document_id`
+  or `chunk_id`, like a web page. Without this, a guide citation would point
+  `message_citations` at a row that isn't in the workspace's documents (its foreign key would
+  reject the message). The citation card still shows such citations as "no longer available"
+  until Phase 4 adds `source_kind`.
+- **General knowledge** (decision 1): a world-knowledge question shape with nothing pointing
+  at the customer's content adds `GENERAL_KNOWLEDGE` to the plan, and the trace records
+  `general_knowledge: true` when such a question wasn't answered from the documents.
+  Behaviour is unchanged.
+- **Where:** chat, `POST …/ask`, MCP and the evaluation CLI (API dependency) and Slack
+  (worker) all build the orchestrator through `rag_factory.rag_orchestrator`, which now
+  receives the control-plane session factory.
+- Follow-ups inherit the platform domain ("and how do I turn it off?"), unless the follow-up
+  is clearly about the asker ("what should I do next in my career?") or their documents.
 
 ### Context, prompt and citations (Phase 4)
 
@@ -238,7 +277,7 @@ turn they build on (as they inherit needs today).
 |---|---|---|
 | 0 | This assessment | reviewed 2026-12-05 |
 | 1 | `docs/product-guide/` written from the audit; no code | done; reviewed |
-| 2 | Migration 0030, ingestion service, CLI, image packaging, tests | built; awaiting review |
-| 3 | Domains in `analyze_query`, platform retriever in `prepare()` | routing tests pass; existing suites unchanged |
+| 2 | Migration 0030, ingestion service, CLI, image packaging, tests | done; reviewed |
+| 3 | Domains in `analyze_query`, platform retriever in `prepare()` | built; awaiting review |
 | 4 | Context labels, prompt v6, `source_kind` citations, UI card | citation tests pass |
 | 5 | `PLATFORM_KNOWLEDGE_QA` evaluation, security regressions, report | actual results recorded |

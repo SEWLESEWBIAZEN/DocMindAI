@@ -80,9 +80,7 @@ class ReplyFinalizer:
                     number=c.number,
                     document_id=c.document_id,
                     chunk_id=(
-                        c.chunk_id
-                        if c.chunk_id is not None and c.chunk_id in live_chunks
-                        else None
+                        c.chunk_id if c.chunk_id is not None and c.chunk_id in live_chunks else None
                     ),
                     document_name=c.document_name[:255],
                     page_start=c.page_start,
