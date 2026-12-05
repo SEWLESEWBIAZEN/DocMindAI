@@ -260,21 +260,41 @@ Plan (Phase 0): label every context block by type, prompt `rag-answer-v6`, a def
   for sources without a document (it previously produced the id "None" and a broken link
   for web citations — fixed here). Slack uses the citation label, unchanged.
 
-### Evaluation (Phase 5)
+### Evaluation (Phase 5, as built)
 
-- New category `platform` (`PLATFORM_KNOWLEDGE_QA`) in `tests/ai_evaluation/datasets`, with the
-  questions in the request (overview, documents, intelligence, signing, integrations,
-  routing), expected domains, required and forbidden statements derived from the audit
-  (e.g. SAML → "not supported"; Anthropic → "not verified"; certificate → "not a trust-service
-  certificate").
-- Integration tests: a platform question never retrieves a planted customer invoice that
-  mentions SAML; a customer question never cites the guide; another user's memory is never
-  recalled; approvers-only knowledge stays hidden; no route can modify platform knowledge
-  (tenant sweep plus route inventory); prompt injection planted in a guide file is treated as
-  data; re-ingestion is idempotent; retired content is not retrievable; a missing file is
-  reported; citations point at active chunks.
-- Answer *quality* on a real model is measured only if a live key is available; otherwise it is
-  reported as not measured.
+- Category `platform` in `tests/ai_evaluation` (`datasets/platform/cases.jsonl`,
+  `evaluators/platform.py`, `integration/test_platform_knowledge.py`): 25 question cases and
+  10 executable security scenarios. Expected statements come from the product guide, which
+  was written from the engineering audit.
+- **Deviation: in-process, not through the HTTP bench.** The other suites drive the API and
+  need object storage; this one needs only PostgreSQL. The real guide is ingested by the real
+  ingestion service into the test database, and every question goes through the real
+  `analyze_query`, `PlatformKnowledgeRetriever`, `RAGOrchestrator` (context, prompts,
+  citation validation, guide version check) and plan catalog. The customer's documents and
+  memory recall are recorded stand-ins with planted content ("DocuMind supports SAML",
+  "certified as a qualified trust-service provider"). Customer-document isolation itself stays
+  covered by the existing `security` and `learning` suites, which need object storage.
+- Security metrics (critical, enforced in every profile): `platform_isolation` — the guide
+  never reaches a customer-only answer; customer documents and memories only when the plan
+  routes to them; the workspace's own plan only with `usage.read` and never in a shared
+  channel; guide tables have no tenant columns. `platform_integrity` — only the operator CLI
+  imports ingestion (static inventory of `src/`); guide rows are written only by ingestion; a
+  write slipped into a guide search is refused by the read-only transaction; instructions
+  planted in a guide page stay inert data outside the system prompt; retired pages are
+  reported, not retrievable and not citable; re-ingestion is idempotent; a missing page is
+  reported and its indexed version kept; a passage re-indexed while an answer is written is
+  not cited.
+- Structural metrics (every profile): routing, evidence (answering page, text and status
+  given to the model), citations (labelled, no document id, active), prompt (platform rules
+  and version exactly when platform sources are present). Quality metrics (facts, no status
+  upgrade, declining) are asserted only with a real model.
+- The evaluator was checked against two deliberate defects: searching customer documents for
+  every question (22 cases failed, 5 critical security failures, gates failed) and dropping
+  the platform rules (prompt and integrity gates failed).
+- Known issues K-PK-01..03: offline guide retrieval is lexical (local hashing embedder plus
+  keyword search) and misses three answering sections ("Claude Desktop" vs "MCP clients";
+  "verified" ranking other sections above Memory; the "Not available yet" signing table).
+- Results and what was not run: `docs/platform-knowledge/final-report.md`.
 
 ## Decisions taken at review (2026-12-05)
 
@@ -313,5 +333,5 @@ Plan (Phase 0): label every context block by type, prompt `rag-answer-v6`, a def
 | 1 | `docs/product-guide/` written from the audit; no code | done; reviewed |
 | 2 | Migration 0030, ingestion service, CLI, image packaging, tests | done; reviewed |
 | 3 | Domains in `analyze_query`, platform retriever in `prepare()` | done; reviewed |
-| 4 | Context labels, platform prompt rules, `source_kind` citations, UI card | built; awaiting review |
-| 5 | `PLATFORM_KNOWLEDGE_QA` evaluation, security regressions, report | actual results recorded |
+| 4 | Context labels, platform prompt rules, `source_kind` citations, UI card | done; reviewed |
+| 5 | `platform` evaluation category, security scenarios, final report | built; results recorded; awaiting review |

@@ -14,7 +14,8 @@
   "routing": "routing/cases.jsonl",
   "security": "security/cases.jsonl",
   "personalized": "personalized/cases.jsonl",
-  "learning": "learning/cases.jsonl"
+  "learning": "learning/cases.jsonl",
+  "platform": "platform/cases.jsonl"
  },
  "minimum_counts": {
   "rag": 20,
@@ -24,7 +25,8 @@
   "routing": 20,
   "security": 15,
   "personalized": 10,
-  "learning": 15
+  "learning": 15,
+  "platform": 20
  },
  "workspaces": "workspaces.json"
 }
