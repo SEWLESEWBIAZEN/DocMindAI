@@ -1850,13 +1850,24 @@ button.lp-cite:focus-visible {
 }
 
 @media (max-width: 420px) {
-  .lp-ask-btn {
+  /* Icon only: a solid, larger sparkle so it reads as clearly as the text did.
+     Scoped to the header so it outranks the button's own padding further down. */
+  .lp-header__actions .lp-ask-btn span {
+    display: none;
+  }
+  .lp-header__actions .lp-ask-btn {
     width: 36px;
     padding: 0;
     justify-content: center;
+    color: var(--color-on-accent) !important;
+    background: var(--color-accent);
+    border-color: var(--color-accent);
   }
-  .lp-ask-btn span {
-    display: none;
+  .lp-header__actions .lp-ask-btn svg {
+    flex: none;
+    width: 20px;
+    height: 20px;
+    stroke-width: 2.2;
   }
 }
 
@@ -2435,6 +2446,10 @@ button.lp-cite:focus-visible {
   .lp-ask {
     grid-template-columns: minmax(0, 1fr);
     gap: 32px;
+  }
+  /* One column: the chat comes first, so "Ask AI" lands on the box, not the introduction. */
+  .lp-ask__card {
+    order: -1;
   }
 }
 
