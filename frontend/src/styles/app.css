@@ -3066,16 +3066,17 @@ mark.cite-highlight {
   width: 70vmax;
   height: 70vmax;
   border-radius: 50%;
-  filter: blur(60px);
   opacity: 0.55;
   pointer-events: none;
+  will-change: transform;
   animation: auth-aurora 38s ease-in-out infinite alternate;
 }
 
 .auth-page[data-decorated]::before {
   top: -35vmax;
   left: -25vmax;
-  background: radial-gradient(circle, color-mix(in srgb, var(--color-accent) 30%, transparent), transparent 65%);
+  /* Soft edges come from the gradient itself: no blur filter to repaint. */
+  background: radial-gradient(circle, color-mix(in srgb, var(--color-accent) 24%, transparent), transparent 70%);
 }
 
 .auth-page[data-decorated]::after {
@@ -3083,8 +3084,8 @@ mark.cite-highlight {
   bottom: -40vmax;
   background: radial-gradient(
     circle,
-    color-mix(in srgb, color-mix(in srgb, var(--color-accent) 50%, #7c3aed) 22%, transparent),
-    transparent 65%
+    color-mix(in srgb, color-mix(in srgb, var(--color-accent) 50%, #7c3aed) 18%, transparent),
+    transparent 70%
   );
   animation-duration: 46s;
   animation-direction: alternate-reverse;
@@ -3105,8 +3106,8 @@ mark.cite-highlight {
 }
 
 .auth-page[data-decorated] .auth-card {
-  background: color-mix(in srgb, var(--color-surface) 95%, transparent);
-  backdrop-filter: blur(14px) saturate(1.2);
+  /* Solid: anything blurred behind a card would be re-blurred on every animation frame. */
+  background: var(--color-surface);
   border-color: color-mix(in srgb, var(--color-border) 70%, var(--color-accent) 12%);
 }
 
@@ -3127,6 +3128,7 @@ mark.cite-highlight {
   cursor: pointer;
   will-change: transform;
   text-decoration: none;
+  animation: auth-float-in 900ms var(--ease-out) both;
   transition:
     box-shadow 200ms ease,
     opacity 200ms ease,
@@ -3148,9 +3150,8 @@ mark.cite-highlight {
 
 .auth-float--glass {
   color: var(--color-accent);
-  background: color-mix(in srgb, var(--color-surface) 55%, transparent);
+  background: color-mix(in srgb, var(--color-surface) 80%, transparent);
   border: 1px solid color-mix(in srgb, var(--color-accent) 35%, transparent);
-  backdrop-filter: blur(6px);
   opacity: 0.8;
 }
 
@@ -3173,7 +3174,6 @@ mark.cite-highlight {
   background: color-mix(in srgb, var(--color-surface) 70%, transparent);
   border: 1px solid color-mix(in srgb, var(--color-border) 60%, var(--color-accent) 25%);
   box-shadow: var(--shadow-md);
-  backdrop-filter: blur(6px);
   opacity: 0.78;
 }
 
@@ -3238,6 +3238,12 @@ mark.cite-highlight {
   scale: 1.05;
 }
 
+@keyframes auth-float-in {
+  from {
+    opacity: 0;
+  }
+}
+
 @keyframes auth-twinkle {
   0%,
   100% {
@@ -3253,6 +3259,9 @@ mark.cite-highlight {
   .auth-page[data-decorated]::after,
   .auth-float svg {
     animation: none;
+  }
+  .auth-float {
+    animation-duration: 300ms;
   }
   .auth-float:hover,
   .auth-float:active {

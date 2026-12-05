@@ -64,6 +64,8 @@ describe('links to the agent', () => {
     )
     const link = await screen.findByRole('link', { name: /have a question about documind/i })
     expect(link).toHaveAttribute('href', '/#ask')
+    // Created only once the page has loaded and the browser is idle.
+    await waitFor(() => expect(container.querySelector('.auth-sparkles')).not.toBeNull())
     const field = container.querySelector('.auth-sparkles')!
     expect(field).toHaveAttribute('aria-hidden', 'true')
     const floaters = [...field.querySelectorAll('a.auth-float')]
@@ -81,6 +83,18 @@ describe('links to the agent', () => {
       expect(question).toMatch(/\?$/)
       expect(topic.getAttribute('title')).toContain(question)
     }
+  })
+
+  it('nothing floats until the page has loaded and the browser is idle', () => {
+    mockAsk(true)
+    const { container } = render(
+      <MemoryRouter>
+        <AuthLayout title="Sign in" askAgent="Have a question about DocuMind?">
+          <form />
+        </AuthLayout>
+      </MemoryRouter>,
+    )
+    expect(container.querySelector('.auth-sparkles')).toBeNull()
   })
 
   it('other auth pages stay as they were', () => {

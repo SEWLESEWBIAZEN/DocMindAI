@@ -8,8 +8,16 @@ import { fetchAskInfo, type AskInfo } from './api'
 
 let pending: Promise<AskInfo | null> | null = null
 
+/** Resolves once the page has finished loading, so this check never competes with it. */
+function afterLoad(): Promise<void> {
+  if (typeof document === 'undefined' || document.readyState === 'complete') return Promise.resolve()
+  return new Promise((resolve) => window.addEventListener('load', () => resolve(), { once: true }))
+}
+
 export function loadAskInfo(): Promise<AskInfo | null> {
-  pending ??= fetchAskInfo().catch(() => null)
+  pending ??= afterLoad()
+    .then(() => fetchAskInfo())
+    .catch(() => null)
   return pending
 }
 

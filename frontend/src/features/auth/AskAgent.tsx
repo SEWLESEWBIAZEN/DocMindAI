@@ -74,8 +74,38 @@ function FloaterFace({ item, size }: { item: Floater['item']; size: number }) {
 }
 
 /**
+ * Decoration never competes with the page itself (a hard rule): nothing is created or
+ * animated until the page has finished loading and the browser is idle.
+ */
+function useFloatersAfterLoad(): Floater[] {
+  const [floaters, setFloaters] = useState<Floater[]>([])
+  useEffect(() => {
+    let cancel = () => {}
+    const create = () => setFloaters(makeFloaters(window.innerWidth, window.innerHeight))
+    const whenIdle = () => {
+      // Safari has no requestIdleCallback; a short timeout after load stands in for it.
+      if (typeof window.requestIdleCallback === 'function') {
+        const id = window.requestIdleCallback(create, { timeout: 2000 })
+        cancel = () => window.cancelIdleCallback(id)
+      } else {
+        const id = setTimeout(create, 300)
+        cancel = () => clearTimeout(id)
+      }
+    }
+    if (document.readyState === 'complete') whenIdle()
+    else window.addEventListener('load', whenIdle, { once: true })
+    return () => {
+      window.removeEventListener('load', whenIdle)
+      cancel()
+    }
+  }, [])
+  return floaters
+}
+
+/**
  * AI sparkles and the things DocuMind works with (PDFs, Word files, citations, signing,
- * privacy, teams, voice) drifting slowly behind the form. Each links to the agent; a topic
+ * privacy, teams, voice) drifting slowly behind the form, once the page has loaded. Only
+ * transforms change per frame (no layout, no filters). Each links to the agent; a topic
  * opens it with its question filled in. They bounce off the window's edges and now and then
  * change course. Mouse-only shortcuts: the link card in the form is the accessible way to
  * the same place, so these are hidden from assistive technology and skipped by the
@@ -84,13 +114,11 @@ function FloaterFace({ item, size }: { item: Floater['item']; size: number }) {
 export function AskAgentSparkles() {
   const available = useAskAvailable()
   const reduceMotion = usePrefersReducedMotion()
-  const [floaters] = useState(() =>
-    typeof window === 'undefined' ? [] : makeFloaters(window.innerWidth, window.innerHeight),
-  )
+  const floaters = useFloatersAfterLoad()
   const refs = useRef<(HTMLAnchorElement | null)[]>([])
 
   useEffect(() => {
-    if (!available) return
+    if (!available || floaters.length === 0) return
     const place = () =>
       floaters.forEach((f, i) => {
         const el = refs.current[i]
@@ -135,7 +163,7 @@ export function AskAgentSparkles() {
     return () => cancelAnimationFrame(frame)
   }, [available, reduceMotion, floaters])
 
-  if (!available) return null
+  if (!available || floaters.length === 0) return null
   return (
     <div className="auth-sparkles" aria-hidden="true">
       {floaters.map((f, i) => {
