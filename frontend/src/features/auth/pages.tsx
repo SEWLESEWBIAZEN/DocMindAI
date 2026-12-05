@@ -9,7 +9,7 @@ import type { Schemas } from '../../lib/api/types'
 import { getPasskey, passkeyErrorMessage, type Json } from '../../lib/webauthn'
 import { workspacesKey } from '../../lib/workspace/WorkspaceContext'
 import { Logo } from '../landing/components/Logo'
-import { AskAgentComet, AskAgentLink } from './AskAgent'
+import { AskAgentLink, AskAgentSparkles } from './AskAgent'
 import { useAuth } from './AuthProvider'
 import { GoogleButton } from './GoogleButton'
 import { useGoogleSignIn } from './googleSignIn'
@@ -28,24 +28,22 @@ export function AuthLayout({ title, subtitle, children, footer, askAgent }: {
     document.title = `${title} · DocuMind`
   }, [title])
   return (
-    <main className="auth-page" id="main">
+    <main className="auth-page" id="main" data-decorated={askAgent ? true : undefined}>
+      {askAgent && <AskAgentSparkles />}
       <Link to="/" className="auth-page__brand" aria-label="DocuMind home">
         <Logo />
         <span>DocuMind</span>
       </Link>
-      <div className="auth-orbit">
-        <section className="auth-card" aria-labelledby="auth-title">
-          <header>
-            <h1 id="auth-title" className="auth-card__title">
-              {title}
-            </h1>
-            {subtitle && <p className="auth-card__subtitle">{subtitle}</p>}
-          </header>
-          {children}
-          {askAgent && <AskAgentLink title={askAgent} />}
-        </section>
-        {askAgent && <AskAgentComet />}
-      </div>
+      <section className="auth-card" aria-labelledby="auth-title">
+        <header>
+          <h1 id="auth-title" className="auth-card__title">
+            {title}
+          </h1>
+          {subtitle && <p className="auth-card__subtitle">{subtitle}</p>}
+        </header>
+        {children}
+        {askAgent && <AskAgentLink title={askAgent} />}
+      </section>
       {footer && <p className="auth-footer">{footer}</p>}
     </main>
   )

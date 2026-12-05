@@ -53,7 +53,7 @@ describe('links to the agent', () => {
     await waitFor(() => expect(screen.queryByRole('link', { name: /ask documind ai/i })).not.toBeInTheDocument())
   })
 
-  it('sign-in and sign-up forms invite the visitor to ask, with the orbiting sparkle', async () => {
+  it('sign-in and sign-up invite the visitor to ask, with drifting sparkles that link to the agent', async () => {
     mockAsk(true)
     const { container } = render(
       <MemoryRouter>
@@ -64,7 +64,14 @@ describe('links to the agent', () => {
     )
     const link = await screen.findByRole('link', { name: /have a question about documind/i })
     expect(link).toHaveAttribute('href', '/#ask')
-    expect(container.querySelector('.auth-comet')).toHaveAttribute('aria-hidden', 'true')
+    const field = container.querySelector('.auth-sparkles')!
+    expect(field).toHaveAttribute('aria-hidden', 'true')
+    const sparkles = field.querySelectorAll('a.auth-sparkle')
+    expect(sparkles.length).toBeGreaterThanOrEqual(5)
+    for (const sparkle of sparkles) {
+      expect(sparkle).toHaveAttribute('href', '/#ask')
+      expect(sparkle).toHaveAttribute('tabindex', '-1') // the link card is the keyboard path
+    }
   })
 
   it('other auth pages stay as they were', () => {
@@ -77,6 +84,6 @@ describe('links to the agent', () => {
       </MemoryRouter>,
     )
     expect(screen.queryByRole('link', { name: /documind ai/i })).not.toBeInTheDocument()
-    expect(container.querySelector('.auth-comet')).toBeNull()
+    expect(container.querySelector('.auth-sparkles')).toBeNull()
   })
 })

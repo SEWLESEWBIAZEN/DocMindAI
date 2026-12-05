@@ -3051,58 +3051,127 @@ mark.cite-highlight {
   box-shadow: var(--shadow-lg);
 }
 
-.auth-orbit {
+/* Sign-in and sign-up (ADR 0044): a soft aurora, a frosted card, and AI sparkles that
+   drift behind it, each a shortcut to the public agent. */
+.auth-page[data-decorated] {
   position: relative;
-  width: min(420px, 100%);
-  display: grid;
+  isolation: isolate;
 }
 
-.auth-orbit > .auth-card {
-  width: 100%;
+.auth-page[data-decorated]::before,
+.auth-page[data-decorated]::after {
+  content: '';
+  position: fixed;
+  z-index: -1;
+  width: 70vmax;
+  height: 70vmax;
+  border-radius: 50%;
+  filter: blur(60px);
+  opacity: 0.55;
+  pointer-events: none;
+  animation: auth-aurora 38s ease-in-out infinite alternate;
 }
 
-/* The agent's sparkle travels along the card's rounded edge. */
-.auth-comet {
+.auth-page[data-decorated]::before {
+  top: -35vmax;
+  left: -25vmax;
+  background: radial-gradient(circle, color-mix(in srgb, var(--color-accent) 30%, transparent), transparent 65%);
+}
+
+.auth-page[data-decorated]::after {
+  right: -30vmax;
+  bottom: -40vmax;
+  background: radial-gradient(
+    circle,
+    color-mix(in srgb, color-mix(in srgb, var(--color-accent) 50%, #7c3aed) 22%, transparent),
+    transparent 65%
+  );
+  animation-duration: 46s;
+  animation-direction: alternate-reverse;
+}
+
+@keyframes auth-aurora {
+  from {
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  to {
+    transform: translate3d(8vmax, 6vmax, 0) scale(1.12);
+  }
+}
+
+.auth-page[data-decorated] > :not(.auth-sparkles) {
+  position: relative;
+  z-index: 1;
+}
+
+.auth-page[data-decorated] .auth-card {
+  background: color-mix(in srgb, var(--color-surface) 95%, transparent);
+  backdrop-filter: blur(14px) saturate(1.2);
+  border-color: color-mix(in srgb, var(--color-border) 70%, var(--color-accent) 12%);
+}
+
+.auth-sparkles {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+}
+
+.auth-sparkle {
   position: absolute;
   top: 0;
   left: 0;
-  z-index: 1;
   display: grid;
   place-items: center;
-  width: 28px;
-  height: 28px;
   border-radius: 50%;
+  pointer-events: auto;
+  cursor: pointer;
+  will-change: transform;
+  transition:
+    box-shadow 200ms ease,
+    opacity 200ms ease,
+    scale 200ms var(--ease-out);
+}
+
+.auth-sparkle--solid {
   color: var(--color-on-accent);
   background: linear-gradient(135deg, var(--color-accent), var(--color-accent-strong));
   box-shadow:
-    0 0 0 4px color-mix(in srgb, var(--color-accent) 18%, transparent),
-    0 0 18px color-mix(in srgb, var(--color-accent) 55%, transparent);
-  pointer-events: none;
-  /* Fallback without motion paths: rest on the top-right corner. */
-  transform: translate(calc(min(420px, 100vw - 32px) - 14px), -14px);
+    0 0 0 4px color-mix(in srgb, var(--color-accent) 14%, transparent),
+    0 6px 22px -4px color-mix(in srgb, var(--color-accent) 55%, transparent);
+  opacity: 0.85;
 }
 
-.auth-comet svg {
-  animation: auth-twinkle 2.4s ease-in-out infinite;
+.auth-sparkle--glass {
+  color: var(--color-accent);
+  background: color-mix(in srgb, var(--color-surface) 55%, transparent);
+  border: 1px solid color-mix(in srgb, var(--color-accent) 35%, transparent);
+  backdrop-filter: blur(6px);
+  opacity: 0.8;
 }
 
-@supports (offset-path: inset(0 round 16px)) {
-  .auth-comet {
-    transform: none;
-    offset-path: inset(0 round 16px);
-    offset-anchor: center;
-    offset-rotate: 0deg;
-    animation: auth-orbit 16s linear infinite;
-  }
+.auth-sparkle svg {
+  animation: auth-twinkle 2.6s ease-in-out infinite;
 }
 
-@keyframes auth-orbit {
-  from {
-    offset-distance: 0%;
-  }
-  to {
-    offset-distance: 100%;
-  }
+.auth-sparkle:nth-child(2n) svg {
+  animation-duration: 3.4s;
+}
+
+.auth-sparkle:nth-child(3n) svg {
+  animation-delay: -1.2s;
+}
+
+.auth-sparkle:hover {
+  opacity: 1;
+  scale: 1.18;
+  box-shadow:
+    0 0 0 6px color-mix(in srgb, var(--color-accent) 20%, transparent),
+    0 0 30px color-mix(in srgb, var(--color-accent) 60%, transparent);
+}
+
+.auth-sparkle:active {
+  scale: 1.05;
 }
 
 @keyframes auth-twinkle {
@@ -3112,6 +3181,18 @@ mark.cite-highlight {
   }
   50% {
     transform: rotate(20deg) scale(1.15);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .auth-page[data-decorated]::before,
+  .auth-page[data-decorated]::after,
+  .auth-sparkle svg {
+    animation: none;
+  }
+  .auth-sparkle:hover,
+  .auth-sparkle:active {
+    scale: 1;
   }
 }
 
@@ -3173,14 +3254,6 @@ mark.cite-highlight {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .auth-comet,
-  .auth-comet svg {
-    animation: none;
-  }
-  .auth-comet {
-    offset-path: none;
-    transform: translate(calc(min(420px, 100vw - 32px) - 14px), -14px);
-  }
   .auth-ask:active {
     transform: none;
   }
