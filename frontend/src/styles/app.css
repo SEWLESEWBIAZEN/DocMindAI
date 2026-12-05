@@ -3100,7 +3100,7 @@ mark.cite-highlight {
   }
 }
 
-.auth-page[data-decorated] > :not(.auth-sparkles) {
+.auth-page[data-decorated] > :not(.dm-float-field) {
   position: relative;
   z-index: 1;
 }
@@ -3111,14 +3111,25 @@ mark.cite-highlight {
   border-color: color-mix(in srgb, var(--color-border) 70%, var(--color-accent) 12%);
 }
 
-.auth-sparkles {
-  position: fixed;
+/* Floating sparkles and platform icons (features/landing/float/FloatField.tsx): the sign-in
+   pages and the landing hero. */
+.dm-float-field {
   inset: 0;
   z-index: 0;
+  overflow: hidden;
   pointer-events: none;
+  contain: strict;
 }
 
-.auth-float {
+.dm-float-field--viewport {
+  position: fixed;
+}
+
+.dm-float-field--parent {
+  position: absolute;
+}
+
+.dm-float {
   position: absolute;
   top: 0;
   left: 0;
@@ -3128,18 +3139,18 @@ mark.cite-highlight {
   cursor: pointer;
   will-change: transform;
   text-decoration: none;
-  animation: auth-float-in 900ms var(--ease-out) both;
+  animation: dm-float-in 900ms var(--ease-out) both;
   transition:
     box-shadow 200ms ease,
     opacity 200ms ease,
     scale 200ms var(--ease-out);
 }
 
-.auth-float--sparkle {
+.dm-float--sparkle {
   border-radius: 50%;
 }
 
-.auth-float--solid {
+.dm-float--solid {
   color: var(--color-on-accent);
   background: linear-gradient(135deg, var(--color-accent), var(--color-accent-strong));
   box-shadow:
@@ -3148,27 +3159,27 @@ mark.cite-highlight {
   opacity: 0.85;
 }
 
-.auth-float--glass {
+.dm-float--glass {
   color: var(--color-accent);
   background: color-mix(in srgb, var(--color-surface) 80%, transparent);
   border: 1px solid color-mix(in srgb, var(--color-accent) 35%, transparent);
   opacity: 0.8;
 }
 
-.auth-float--sparkle svg {
+.dm-float--sparkle svg {
   animation: auth-twinkle 2.6s ease-in-out infinite;
 }
 
-.auth-float:nth-child(2n) svg {
+.dm-float:nth-child(2n) svg {
   animation-duration: 3.4s;
 }
 
-.auth-float:nth-child(3n) svg {
+.dm-float:nth-child(3n) svg {
   animation-delay: -1.2s;
 }
 
 /* Platform features: a frosted tile with the feature's icon. */
-.auth-float--icon {
+.dm-float--icon {
   border-radius: 12px;
   color: var(--color-accent);
   background: color-mix(in srgb, var(--color-surface) 70%, transparent);
@@ -3178,7 +3189,7 @@ mark.cite-highlight {
 }
 
 /* A document: page with a folded corner, a few text lines and its type. */
-.auth-float--file {
+.dm-float--file {
   align-content: end;
   justify-items: start;
   padding: 0 0 5px 4px;
@@ -3191,7 +3202,7 @@ mark.cite-highlight {
   opacity: 0.85;
 }
 
-.auth-float__lines {
+.dm-float__lines {
   position: absolute;
   inset: 22% 22% auto 16%;
   height: 32%;
@@ -3203,7 +3214,7 @@ mark.cite-highlight {
   opacity: 0.8;
 }
 
-.auth-float__type {
+.dm-float__type {
   position: relative;
   margin-left: -8px;
   padding: 1px 4px;
@@ -3213,20 +3224,20 @@ mark.cite-highlight {
   color: #fff;
 }
 
-.auth-float__type--pdf {
+.dm-float__type--pdf {
   background: #e5484d;
 }
-.auth-float__type--docx {
+.dm-float__type--docx {
   background: #3e63dd;
 }
-.auth-float__type--md {
+.dm-float__type--md {
   background: #30a46c;
 }
-.auth-float__type--txt {
+.dm-float__type--txt {
   background: #6f6e77;
 }
 
-.auth-float:hover {
+.dm-float:hover {
   opacity: 1;
   scale: 1.18;
   box-shadow:
@@ -3234,11 +3245,11 @@ mark.cite-highlight {
     0 0 30px color-mix(in srgb, var(--color-accent) 60%, transparent);
 }
 
-.auth-float:active {
+.dm-float:active {
   scale: 1.05;
 }
 
-@keyframes auth-float-in {
+@keyframes dm-float-in {
   from {
     opacity: 0;
   }
@@ -3257,14 +3268,14 @@ mark.cite-highlight {
 @media (prefers-reduced-motion: reduce) {
   .auth-page[data-decorated]::before,
   .auth-page[data-decorated]::after,
-  .auth-float svg {
+  .dm-float svg {
     animation: none;
   }
-  .auth-float {
+  .dm-float {
     animation-duration: 300ms;
   }
-  .auth-float:hover,
-  .auth-float:active {
+  .dm-float:hover,
+  .dm-float:active {
     scale: 1;
   }
 }

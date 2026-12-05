@@ -1834,6 +1834,44 @@ button.lp-cite:focus-visible {
   }
 }
 
+/* --- Platform icons beside the hero copy (FloatField) ---------------------- */
+
+/* Only where there is room beside the headline; hidden zones create nothing. */
+.lp-hero__side {
+  display: none;
+  position: absolute;
+  top: 40px;
+  height: 600px;
+  width: min(300px, calc((100% - 900px) / 2));
+  z-index: 0;
+}
+
+.lp-hero__side--left {
+  left: 8px;
+}
+
+.lp-hero__side--right {
+  right: 8px;
+}
+
+@media (min-width: 1180px) {
+  .lp-hero__side {
+    display: block;
+  }
+}
+
+/* The content sits above the zones; its empty space lets clicks through to the icons. */
+.lp-hero .lp-container {
+  position: relative;
+  z-index: 1;
+  pointer-events: none;
+}
+
+.lp-hero__copy > *,
+.lp-hero__demo {
+  pointer-events: auto;
+}
+
 /* --- Doors to the agent: header button and hero ask bar ------------------- */
 
 .lp-ask-btn {

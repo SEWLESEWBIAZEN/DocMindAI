@@ -1,9 +1,9 @@
 /**
- * What floats behind the sign-in and sign-up forms besides the AI sparkles: the things
+ * What floats on the sign-in and sign-up pages and beside the hero, besides the AI sparkles: the things
  * DocuMind works with. Each carries a question, not a claim; clicking one opens the agent
  * with that question ready to send, so the answer comes from the product guide with sources.
  */
-import type { IconName } from '../../components/ui'
+import type { IconName } from '../../../components/ui'
 
 export type FloatingTopic =
   | { kind: 'file'; type: 'pdf' | 'docx' | 'txt' | 'md'; label: string; question: string }

@@ -1,9 +1,11 @@
-import { render, screen, waitFor } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { MemoryRouter } from 'react-router'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { AuthLayout } from '../../auth/pages'
+import { AskDocuMind } from '../sections/AskDocuMind'
 import { HeroAsk } from '../sections/HeroAsk'
+import { HeroFloaters } from '../sections/HeroFloaters'
 import { SiteHeader } from '../sections/SiteHeader'
 import { resetAskInfo } from './availability'
 
@@ -24,6 +26,8 @@ function mockAsk(enabled: boolean) {
 }
 
 afterEach(() => {
+  window.history.replaceState(null, '', '/')
+  vi.restoreAllMocks()
   vi.unstubAllGlobals()
   resetAskInfo()
 })
@@ -55,6 +59,8 @@ describe('links to the agent', () => {
 
   it('sign-in and sign-up invite the visitor to ask, with drifting sparkles that link to the agent', async () => {
     mockAsk(true)
+    // jsdom lays nothing out; give the field the size of a desktop window.
+    vi.spyOn(Element.prototype, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, 0, 1360, 860))
     const { container } = render(
       <MemoryRouter>
         <AuthLayout title="Sign in" askAgent="Have a question about DocuMind?">
@@ -65,18 +71,18 @@ describe('links to the agent', () => {
     const link = await screen.findByRole('link', { name: /have a question about documind/i })
     expect(link).toHaveAttribute('href', '/#ask')
     // Created only once the page has loaded and the browser is idle.
-    await waitFor(() => expect(container.querySelector('.auth-sparkles')).not.toBeNull())
-    const field = container.querySelector('.auth-sparkles')!
+    await waitFor(() => expect(container.querySelector('a.dm-float')).not.toBeNull())
+    const field = container.querySelector('.dm-float-field')!
     expect(field).toHaveAttribute('aria-hidden', 'true')
-    const floaters = [...field.querySelectorAll('a.auth-float')]
+    const floaters = [...field.querySelectorAll('a.dm-float')]
     expect(floaters.length).toBeGreaterThanOrEqual(8)
     for (const floater of floaters) {
       expect(floater.getAttribute('href')).toMatch(/^\/(\?ask=[^#]+)?#ask$/)
       expect(floater).toHaveAttribute('tabindex', '-1') // the link card is the keyboard path
     }
     // Sparkles open the agent; platform topics (PDF, signing, privacy…) open it with a question.
-    expect(floaters.filter((f) => f.classList.contains('auth-float--sparkle')).length).toBeGreaterThan(0)
-    const topics = floaters.filter((f) => !f.classList.contains('auth-float--sparkle'))
+    expect(floaters.filter((f) => f.classList.contains('dm-float--sparkle')).length).toBeGreaterThan(0)
+    const topics = floaters.filter((f) => !f.classList.contains('dm-float--sparkle'))
     expect(topics.length).toBeGreaterThan(0)
     for (const topic of topics) {
       const question = new URL(topic.getAttribute('href')!, 'https://x').searchParams.get('ask')!
@@ -94,7 +100,7 @@ describe('links to the agent', () => {
         </AuthLayout>
       </MemoryRouter>,
     )
-    expect(container.querySelector('.auth-sparkles')).toBeNull()
+    expect(container.querySelector('a.dm-float')).toBeNull()
   })
 
   it('other auth pages stay as they were', () => {
@@ -107,6 +113,36 @@ describe('links to the agent', () => {
       </MemoryRouter>,
     )
     expect(screen.queryByRole('link', { name: /documind ai/i })).not.toBeInTheDocument()
-    expect(container.querySelector('.auth-sparkles')).toBeNull()
+    expect(container.querySelector('.dm-float-field')).toBeNull()
+  })
+
+  it('hero icons fill in their question in the agent on the same page, without sending it', async () => {
+    const fetchMock = mockAsk(true)
+    vi.spyOn(Element.prototype, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, 0, 260, 600))
+    const { container } = render(
+      <>
+        <HeroFloaters />
+        <AskDocuMind />
+      </>,
+    )
+    // Left: your documents (files, search, citations). Right: what DocuMind does.
+    await waitFor(() => expect(container.querySelectorAll('a.dm-float').length).toBeGreaterThanOrEqual(8))
+    const [left, right] = container.querySelectorAll('.lp-hero__side')
+    const questions = (side: Element) =>
+      [...side.querySelectorAll('a.dm-float:not(.dm-float--sparkle)')].map(
+        (a) => new URL(a.getAttribute('href')!, 'https://x').searchParams.get('ask')!,
+      )
+    expect(questions(left).some((q) => /PDF|Word|file|text|answer/i.test(q))).toBe(true)
+    expect(questions(left).filter((q) => questions(right).includes(q))).toEqual([])
+
+    const topic = left.querySelector('a.dm-float:not(.dm-float--sparkle)')!
+    const question = questions(left)[0]
+    const box = await screen.findByRole('textbox', { name: /your question/i })
+    fireEvent.click(topic)
+    await waitFor(() => expect(box).toHaveValue(question))
+    expect(window.location.pathname).toBe('/')
+    expect(window.location.search).toBe('')
+    const posts = (fetchMock.mock.calls as unknown as [string, RequestInit?][]).filter(([, init]) => init?.method === 'POST')
+    expect(posts).toHaveLength(0)
   })
 })

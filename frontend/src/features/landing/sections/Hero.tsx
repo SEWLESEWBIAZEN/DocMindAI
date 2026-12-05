@@ -1,11 +1,13 @@
 import { Icon } from '../components/Icon'
 import { ProductDemo } from '../components/ProductDemo'
 import { HeroAsk } from './HeroAsk'
+import { HeroFloaters } from './HeroFloaters'
 
 export function Hero() {
   return (
     <section className="lp-hero" aria-labelledby="hero-title">
       <div className="lp-hero__backdrop" aria-hidden="true" />
+      <HeroFloaters />
       <div className="lp-container">
         <div className="lp-hero__copy">
           <a href="#how-it-works" className="lp-pill lp-enter" style={{ animationDelay: '0ms' }}>
