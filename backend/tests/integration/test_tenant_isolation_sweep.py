@@ -161,6 +161,7 @@ def fill(path: str, ids: dict[str, str], workspace_id: str) -> str:
 BODIES: dict[tuple[str, str], dict[str, Any]] = {
     ("patch", "/members/{member_id}"): {"json": {"role": "viewer"}},
     ("patch", "/documents/{document_id}"): {"json": {"title": "Pwned"}},
+    ("put", "/documents/{document_id}/knowledge-role"): {"json": {"role": "user_profile"}},
     ("post", "/documents/{document_id}/versions"): {
         "files": {"file": ("evil.md", b"# replaced", "text/markdown")}
     },
