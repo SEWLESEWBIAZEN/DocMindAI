@@ -9,17 +9,20 @@ import type { Schemas } from '../../lib/api/types'
 import { getPasskey, passkeyErrorMessage, type Json } from '../../lib/webauthn'
 import { workspacesKey } from '../../lib/workspace/WorkspaceContext'
 import { Logo } from '../landing/components/Logo'
+import { AskAgentComet, AskAgentLink } from './AskAgent'
 import { useAuth } from './AuthProvider'
 import { GoogleButton } from './GoogleButton'
 import { useGoogleSignIn } from './googleSignIn'
 import { PASSWORD_MAX, PASSWORD_MIN, passwordScore, validatePassword } from './password'
 import { safeNext } from './routeGuards'
 
-export function AuthLayout({ title, subtitle, children, footer }: {
+export function AuthLayout({ title, subtitle, children, footer, askAgent }: {
   title: string
   subtitle?: ReactNode
   children: ReactNode
   footer?: ReactNode
+  /** Invite the visitor to ask DocuMind's agent (sign-in and sign-up only). */
+  askAgent?: string
 }) {
   useEffect(() => {
     document.title = `${title} · DocuMind`
@@ -30,15 +33,19 @@ export function AuthLayout({ title, subtitle, children, footer }: {
         <Logo />
         <span>DocuMind</span>
       </Link>
-      <section className="auth-card" aria-labelledby="auth-title">
-        <header>
-          <h1 id="auth-title" className="auth-card__title">
-            {title}
-          </h1>
-          {subtitle && <p className="auth-card__subtitle">{subtitle}</p>}
-        </header>
-        {children}
-      </section>
+      <div className="auth-orbit">
+        <section className="auth-card" aria-labelledby="auth-title">
+          <header>
+            <h1 id="auth-title" className="auth-card__title">
+              {title}
+            </h1>
+            {subtitle && <p className="auth-card__subtitle">{subtitle}</p>}
+          </header>
+          {children}
+          {askAgent && <AskAgentLink title={askAgent} />}
+        </section>
+        {askAgent && <AskAgentComet />}
+      </div>
       {footer && <p className="auth-footer">{footer}</p>}
     </main>
   )
@@ -386,6 +393,7 @@ export function LoginPage() {
     <AuthLayout
       title="Sign in"
       subtitle="Welcome back. Sign in to your documents."
+      askAgent="Have a question about DocuMind?"
       footer={
         <>
           New to DocuMind? <Link to={`/register${params.get('next') ? `?next=${encodeURIComponent(params.get('next') ?? '')}` : ''}`}>Create an account</Link>
@@ -539,6 +547,7 @@ export function RegisterPage() {
     <AuthLayout
       title="Create your account"
       subtitle="Your personal workspace is ready as soon as you verify your email."
+      askAgent="Not sure yet? Ask first."
       footer={
         <>
           Already have an account? <Link to="/login">Sign in</Link>

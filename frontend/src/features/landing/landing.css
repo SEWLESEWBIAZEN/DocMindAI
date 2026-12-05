@@ -1834,6 +1834,160 @@ button.lp-cite:focus-visible {
   }
 }
 
+/* --- Doors to the agent: header button and hero ask bar ------------------- */
+
+.lp-ask-btn {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 36px;
+  padding: 0 14px;
+  border-radius: 999px;
+  font-size: 0.875rem;
+  font-weight: 550;
+  color: var(--color-accent) !important;
+  background: var(--color-accent-soft);
+  border: 1px solid color-mix(in srgb, var(--color-accent) 30%, transparent);
+  transition:
+    border-color 160ms ease,
+    transform 140ms var(--ease-out);
+}
+
+.lp-ask-btn svg {
+  animation: lp-twinkle 2.8s ease-in-out infinite;
+}
+
+.lp-ask-btn:active {
+  transform: scale(0.97);
+}
+
+@keyframes lp-twinkle {
+  0%,
+  100% {
+    transform: rotate(0deg) scale(1);
+  }
+  50% {
+    transform: rotate(18deg) scale(1.15);
+  }
+}
+
+.lp-hero-ask {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: min(480px, 100%);
+  margin: 22px auto 0;
+  padding: 10px 16px 10px 10px;
+  border-radius: 14px;
+  text-align: left;
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  box-shadow: var(--shadow-md);
+  transition:
+    border-color 160ms ease,
+    box-shadow 160ms ease,
+    transform 140ms var(--ease-out);
+}
+
+.lp-hero-ask:active {
+  transform: scale(0.99);
+}
+
+.lp-hero-ask > svg {
+  flex-shrink: 0;
+  color: var(--color-text-muted);
+  transition: transform 160ms var(--ease-out);
+}
+
+.lp-hero-ask__orb {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  flex-shrink: 0;
+  border-radius: 10px;
+  color: var(--color-on-accent);
+  background: linear-gradient(135deg, var(--color-accent), var(--color-accent-strong));
+}
+
+.lp-hero-ask__orb::after {
+  content: '';
+  position: absolute;
+  inset: -4px;
+  border-radius: 13px;
+  border: 2px solid color-mix(in srgb, var(--color-accent) 45%, transparent);
+  animation: lp-orb-ring 2.4s var(--ease-out) infinite;
+}
+
+.lp-hero-ask__orb svg {
+  animation: lp-twinkle 2.8s ease-in-out infinite;
+}
+
+@keyframes lp-orb-ring {
+  0% {
+    opacity: 0.9;
+    transform: scale(0.9);
+  }
+  80%,
+  100% {
+    opacity: 0;
+    transform: scale(1.25);
+  }
+}
+
+.lp-hero-ask__text {
+  display: grid;
+  flex: 1;
+  min-width: 0;
+  line-height: 1.35;
+}
+
+.lp-hero-ask__label {
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: var(--color-accent);
+}
+
+.lp-hero-ask__q {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font-size: 0.92rem;
+  color: var(--lp-ink-soft);
+  animation: lp-msg-in 420ms var(--ease-out);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .lp-ask-btn:hover {
+    border-color: var(--color-accent);
+  }
+  .lp-hero-ask:hover {
+    border-color: var(--color-accent);
+    box-shadow: var(--shadow-lg);
+  }
+  .lp-hero-ask:hover > svg {
+    transform: translateX(3px);
+    color: var(--color-accent);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .lp-ask-btn svg,
+  .lp-hero-ask__orb svg,
+  .lp-hero-ask__orb::after {
+    animation: none;
+  }
+  .lp-hero-ask__q {
+    animation-name: lp-fade;
+  }
+  .lp-ask-btn:active,
+  .lp-hero-ask:active {
+    transform: none;
+  }
+}
+
 /* --- Ask DocuMind (public, ADR 0044) -------------------------------------- */
 
 .lp-ask {

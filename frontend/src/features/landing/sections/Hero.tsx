@@ -1,5 +1,6 @@
 import { Icon } from '../components/Icon'
 import { ProductDemo } from '../components/ProductDemo'
+import { HeroAsk } from './HeroAsk'
 
 export function Hero() {
   return (
@@ -30,6 +31,7 @@ export function Hero() {
               See it for your team
             </a>
           </div>
+          <HeroAsk />
           <p className="lp-hero__note lp-enter" style={{ animationDelay: '280ms' }}>
             Personal and organization workspaces · PDF, DOCX, TXT and Markdown
           </p>

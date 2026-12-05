@@ -4,6 +4,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { AskDocuMind } from '../sections/AskDocuMind'
 import { AnswerText } from './AnswerText'
+import { resetAskInfo } from './availability'
 import { toBlocks } from './blocks'
 import { SUGGESTED_QUESTIONS } from './questions'
 
@@ -52,6 +53,7 @@ function mockFetch(post: () => Response, info: unknown = INFO) {
 
 afterEach(() => {
   vi.unstubAllGlobals()
+  resetAskInfo()
 })
 
 describe('AskDocuMind', () => {

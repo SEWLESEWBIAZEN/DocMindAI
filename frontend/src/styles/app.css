@@ -3051,6 +3051,141 @@ mark.cite-highlight {
   box-shadow: var(--shadow-lg);
 }
 
+.auth-orbit {
+  position: relative;
+  width: min(420px, 100%);
+  display: grid;
+}
+
+.auth-orbit > .auth-card {
+  width: 100%;
+}
+
+/* The agent's sparkle travels along the card's rounded edge. */
+.auth-comet {
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: 1;
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  color: var(--color-on-accent);
+  background: linear-gradient(135deg, var(--color-accent), var(--color-accent-strong));
+  box-shadow:
+    0 0 0 4px color-mix(in srgb, var(--color-accent) 18%, transparent),
+    0 0 18px color-mix(in srgb, var(--color-accent) 55%, transparent);
+  pointer-events: none;
+  /* Fallback without motion paths: rest on the top-right corner. */
+  transform: translate(calc(min(420px, 100vw - 32px) - 14px), -14px);
+}
+
+.auth-comet svg {
+  animation: auth-twinkle 2.4s ease-in-out infinite;
+}
+
+@supports (offset-path: inset(0 round 16px)) {
+  .auth-comet {
+    transform: none;
+    offset-path: inset(0 round 16px);
+    offset-anchor: center;
+    offset-rotate: 0deg;
+    animation: auth-orbit 16s linear infinite;
+  }
+}
+
+@keyframes auth-orbit {
+  from {
+    offset-distance: 0%;
+  }
+  to {
+    offset-distance: 100%;
+  }
+}
+
+@keyframes auth-twinkle {
+  0%,
+  100% {
+    transform: rotate(0deg) scale(1);
+  }
+  50% {
+    transform: rotate(20deg) scale(1.15);
+  }
+}
+
+.auth-ask {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 14px;
+  border-radius: 12px;
+  border: 1px solid color-mix(in srgb, var(--color-accent) 30%, var(--color-border));
+  background: var(--color-accent-soft);
+  color: var(--color-text);
+  text-decoration: none;
+  transition:
+    border-color 160ms ease,
+    transform 140ms var(--ease-out);
+}
+
+.auth-ask:active {
+  transform: scale(0.98);
+}
+
+.auth-ask > svg {
+  flex-shrink: 0;
+  color: var(--color-accent);
+  transition: transform 160ms var(--ease-out);
+}
+
+.auth-ask__icon {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  flex-shrink: 0;
+  border-radius: 9px;
+  color: var(--color-on-accent);
+  background: linear-gradient(135deg, var(--color-accent), var(--color-accent-strong));
+}
+
+.auth-ask__text {
+  display: grid;
+  flex: 1;
+  gap: 2px;
+  font-size: 0.85rem;
+  line-height: 1.35;
+}
+
+.auth-ask__text span {
+  color: var(--color-text-muted);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .auth-ask:hover {
+    border-color: var(--color-accent);
+  }
+  .auth-ask:hover > svg {
+    transform: translateX(3px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .auth-comet,
+  .auth-comet svg {
+    animation: none;
+  }
+  .auth-comet {
+    offset-path: none;
+    transform: translate(calc(min(420px, 100vw - 32px) - 14px), -14px);
+  }
+  .auth-ask:active {
+    transform: none;
+  }
+}
+
 .auth-card__title {
   font-size: 1.35rem;
   font-weight: 650;

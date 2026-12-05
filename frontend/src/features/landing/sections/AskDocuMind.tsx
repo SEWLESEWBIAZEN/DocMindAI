@@ -7,7 +7,8 @@ import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
 
 import { AnswerText } from '../ask/AnswerText'
 import { SUGGESTED_QUESTIONS } from '../ask/questions'
-import { AskError, askDocuMind, fetchAskInfo, type AskAnswer, type AskInfo, type AskTurn } from '../ask/api'
+import { AskError, askDocuMind, type AskAnswer, type AskTurn } from '../ask/api'
+import { useAskInfo } from '../ask/availability'
 import { Icon } from '../components/Icon'
 import { Reveal } from '../components/Reveal'
 import { SectionHeading } from '../components/SectionHeading'
@@ -103,7 +104,7 @@ function Answer({ answer, animate }: { answer: AskAnswer; animate: boolean }) {
 
 export function AskDocuMind() {
   const reduceMotion = usePrefersReducedMotion()
-  const [info, setInfo] = useState<AskInfo | null>(null)
+  const info = useAskInfo()
   const [exchanges, setExchanges] = useState<Exchange[]>([])
   const [draft, setDraft] = useState('')
   const [busy, setBusy] = useState(false)
@@ -111,18 +112,22 @@ export function AskDocuMind() {
   const thread = useRef<HTMLDivElement>(null)
   const input = useRef<HTMLTextAreaElement>(null)
 
+  useEffect(() => () => controller.current?.abort(), [])
+
+  // Arriving from a link to the agent (hero, header, sign-in forms): bring the box into
+  // view and put the cursor in it. The section renders only once it is known to be on.
+  const ready = Boolean(info?.enabled)
   useEffect(() => {
-    const c = new AbortController()
-    fetchAskInfo(c.signal)
-      .then(setInfo)
-      .catch(() => {
-        if (!c.signal.aborted) setInfo(null)
-      })
-    return () => {
-      c.abort()
-      controller.current?.abort()
+    if (!ready) return
+    const focus = () => {
+      if (window.location.hash !== '#ask') return
+      document.getElementById('ask')?.scrollIntoView({ block: 'start' })
+      input.current?.focus({ preventScroll: true })
     }
-  }, [])
+    focus()
+    window.addEventListener('hashchange', focus)
+    return () => window.removeEventListener('hashchange', focus)
+  }, [ready])
 
   useEffect(() => {
     const el = thread.current

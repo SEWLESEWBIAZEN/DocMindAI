@@ -1,10 +1,11 @@
 import { useEffect, useState } from 'react'
 
+import { useAskAvailable } from '../ask/availability'
+import { Icon } from '../components/Icon'
 import { Logo } from '../components/Logo'
 
 // Absolute, so the links also work from /pricing.
 const NAV = [
-  { href: '/#ask', label: 'Ask DocuMind' },
   { href: '/#benefits', label: 'Benefits' },
   { href: '/#use-cases', label: 'Use cases' },
   { href: '/#how-it-works', label: 'How it works' },
@@ -14,6 +15,7 @@ const NAV = [
 
 export function SiteHeader() {
   const [scrolled, setScrolled] = useState(false)
+  const askAvailable = useAskAvailable()
 
   useEffect(() => {
     const onScroll = () => setScrolled(window.scrollY > 8)
@@ -37,6 +39,12 @@ export function SiteHeader() {
           ))}
         </nav>
         <div className="lp-header__actions">
+          {askAvailable && (
+            <a href="/#ask" className="lp-ask-btn" aria-label="Ask DocuMind AI">
+              <Icon name="sparkles" size={15} />
+              <span>Ask AI</span>
+            </a>
+          )}
           <a href="/login" className="lp-link">
             Sign in
           </a>
