@@ -1834,6 +1834,32 @@ button.lp-cite:focus-visible {
   }
 }
 
+/* --- Header on phones: theme switch, Ask AI and Get started on one line ---- */
+
+.lp-header__actions > * {
+  white-space: nowrap;
+}
+
+@media (max-width: 640px) {
+  .lp-header__actions {
+    gap: 8px;
+  }
+  .lp-header__actions .lp-btn--sm {
+    padding: 0 12px;
+  }
+}
+
+@media (max-width: 420px) {
+  .lp-ask-btn {
+    width: 36px;
+    padding: 0;
+    justify-content: center;
+  }
+  .lp-ask-btn span {
+    display: none;
+  }
+}
+
 /* --- Platform icons beside the hero copy (FloatField) ---------------------- */
 
 /* Only where there is room beside the headline; hidden zones create nothing. */

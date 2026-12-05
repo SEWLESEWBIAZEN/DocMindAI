@@ -3100,7 +3100,7 @@ mark.cite-highlight {
   }
 }
 
-.auth-page[data-decorated] > :not(.dm-float-field) {
+.auth-page[data-decorated] > :not(.dm-float-field, .auth-page__theme) {
   position: relative;
   z-index: 1;
 }
@@ -5729,4 +5729,93 @@ button.field-box--portal {
   padding-left: 18px;
   font-size: 0.85rem;
   color: var(--color-text-muted);
+}
+
+/* ------------------------------------------------------------- theme switch */
+/* Public pages (components/ThemeSwitch.tsx); the app sets the theme from its menu. */
+
+.theme-switch {
+  display: inline-flex;
+  flex-shrink: 0;
+}
+
+.theme-switch__group {
+  display: inline-flex;
+  gap: 2px;
+  padding: 3px;
+  border-radius: 999px;
+  border: 1px solid var(--color-border);
+  background: var(--color-surface);
+}
+
+.theme-switch__option,
+.theme-switch__cycle {
+  display: grid;
+  place-items: center;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--color-text-muted);
+  cursor: pointer;
+  transition:
+    background-color 160ms ease,
+    color 160ms ease;
+}
+
+.theme-switch__option {
+  width: 28px;
+  height: 28px;
+}
+
+.theme-switch__option[aria-pressed='true'] {
+  color: var(--color-accent);
+  background: var(--color-accent-soft);
+}
+
+.theme-switch__cycle {
+  display: none;
+  width: 36px;
+  height: 36px;
+  border: 1px solid var(--color-border);
+  background: var(--color-surface);
+  color: var(--color-text);
+}
+
+.theme-switch__option:focus-visible,
+.theme-switch__cycle:focus-visible {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 1px;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .theme-switch__option:hover,
+  .theme-switch__cycle:hover {
+    color: var(--color-text);
+  }
+}
+
+@media (max-width: 640px) {
+  .theme-switch--collapse .theme-switch__group {
+    display: none;
+  }
+  .theme-switch--collapse .theme-switch__cycle {
+    display: grid;
+  }
+}
+
+.auth-page__theme {
+  position: absolute;
+  top: 16px;
+  right: 16px;
+  z-index: 2;
+}
+
+.auth-page {
+  position: relative;
+}
+
+.page__header-actions {
+  display: flex;
+  align-items: center;
+  gap: 12px;
 }

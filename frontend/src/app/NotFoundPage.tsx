@@ -1,5 +1,6 @@
 import { Link } from 'react-router'
 
+import { ThemeSwitch } from '../components/ThemeSwitch'
 import { Logo } from '../features/landing/components/Logo'
 
 export function NotFoundPage({ inApp = false }: { inApp?: boolean }) {
@@ -16,6 +17,7 @@ export function NotFoundPage({ inApp = false }: { inApp?: boolean }) {
   if (inApp) return content
   return (
     <main className="auth-page" id="main">
+      <ThemeSwitch className="auth-page__theme" />
       <Link to="/" className="auth-page__brand" aria-label="DocuMind home">
         <Logo />
         <span>DocuMind</span>

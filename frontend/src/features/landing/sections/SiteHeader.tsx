@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 
+import { ThemeSwitch } from '../../../components/ThemeSwitch'
 import { useAskAvailable } from '../ask/availability'
 import { Icon } from '../components/Icon'
 import { Logo } from '../components/Logo'
@@ -39,6 +40,7 @@ export function SiteHeader() {
           ))}
         </nav>
         <div className="lp-header__actions">
+          <ThemeSwitch className="theme-switch--collapse" />
           {askAvailable && (
             <a href="/#ask" className="lp-ask-btn" aria-label="Ask DocuMind AI">
               <Icon name="sparkles" size={15} />

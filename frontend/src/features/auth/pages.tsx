@@ -2,6 +2,7 @@ import { useQueryClient } from '@tanstack/react-query'
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { Link, Navigate, useNavigate, useSearchParams } from 'react-router'
 
+import { ThemeSwitch } from '../../components/ThemeSwitch'
 import { Alert, Button, Field, Spinner, TextArea, TextInput } from '../../components/ui'
 import { apiClient } from '../../lib/api/client'
 import { ApiError, errorMessage } from '../../lib/api/errors'
@@ -30,6 +31,7 @@ export function AuthLayout({ title, subtitle, children, footer, askAgent }: {
   return (
     <main className="auth-page" id="main" data-decorated={askAgent ? true : undefined}>
       {askAgent && <AskAgentSparkles />}
+      <ThemeSwitch className="auth-page__theme" />
       <Link to="/" className="auth-page__brand" aria-label="DocuMind home">
         <Logo />
         <span>DocuMind</span>

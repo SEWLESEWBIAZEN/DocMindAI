@@ -1,5 +1,6 @@
 import { useSystemHealth } from './useSystemHealth'
 import type { ComponentHealth } from './types'
+import { ThemeSwitch } from '../../components/ThemeSwitch'
 
 const COMPONENT_LABELS: Record<string, string> = {
   database: 'PostgreSQL + pgvector',
@@ -44,9 +45,12 @@ export function SystemStatusPage() {
           <img src="/favicon.svg" alt="" width={28} height={28} />
           <span className="brand__name">DocuMind AI</span>
         </a>
-        <button type="button" className="button" onClick={() => void refetch()} disabled={isFetching}>
-          {isFetching ? 'Checking…' : 'Refresh'}
-        </button>
+        <div className="page__header-actions">
+          <ThemeSwitch />
+          <button type="button" className="button" onClick={() => void refetch()} disabled={isFetching}>
+            {isFetching ? 'Checking…' : 'Refresh'}
+          </button>
+        </div>
       </header>
 
       <section className="card" aria-labelledby="status-heading" aria-busy={isPending}>
